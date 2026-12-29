@@ -1,0 +1,73 @@
+# The layer contract of docs/architecture/01-system.md section 1.
+[importlinter]
+root_package = autopwn
+include_external_packages = True
+
+[importlinter:contract:layers]
+name = Layers
+type = layers
+containers = autopwn
+exhaustive = True
+exhaustive_ignores =
+    settings
+    cli
+    tls
+layers =
+    launcher
+    api | worker | agent | mcp | proxy | browser
+    toolkit
+    services
+    pipeline | db
+    adapters
+    vulndb | llm
+    domain
+
+[importlinter:contract:scanners]
+name = Only the worker reaches the pipeline and the scanners
+type = forbidden
+source_modules =
+    autopwn.services
+    autopwn.toolkit
+    autopwn.api
+    autopwn.agent
+    autopwn.mcp
+    autopwn.proxy
+    autopwn.browser
+forbidden_modules =
+    autopwn.pipeline
+    autopwn.adapters
+
+# cryptography stays allowed: the vault uses it as pure computation, its key is passed in.
+[importlinter:contract:domain]
+name = The domain does no I/O
+type = forbidden
+source_modules = autopwn.domain
+forbidden_modules =
+    sqlalchemy
+    httpx
+    redis
+    celery
+    fastapi
+    litellm
+    socket
+    subprocess
+    autopwn.settings
+
+[importlinter:contract:api]
+name = The API never touches the database or a model provider directly
+type = forbidden
+source_modules = autopwn.api
+forbidden_modules =
+    autopwn.db
+    sqlalchemy
+    litellm
+allow_indirect_imports = True
+
+[importlinter:contract:settings]
+name = Settings depend on nothing of ours
+type = forbidden
+source_modules = autopwn.settings
+forbidden_modules =
+    autopwn.domain
+    autopwn.db
+    autopwn.services

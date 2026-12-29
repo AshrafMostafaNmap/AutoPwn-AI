@@ -1,0 +1,15 @@
+{
+  "assess": [
+    {"cvss": 9.8, "criticality": null, "exposure": null, "band": "critical", "risk_score": 9.8, "why": "nothing set means no discount (L1)"},
+    {"cvss": 9.8, "criticality": "high", "exposure": "isolated", "band": "critical", "risk_score": 3.92, "why": "the band stays on the raw CVSS"},
+    {"cvss": 9.8, "criticality": "high", "exposure": "internet", "band": "critical", "risk_score": 9.8},
+    {"cvss": 7.5, "criticality": "medium", "exposure": "internal", "band": "high", "risk_score": 3.67},
+    {"cvss": 5.3, "criticality": "low", "exposure": null, "band": "medium", "risk_score": 2.12},
+    {"cvss": 3.1, "criticality": null, "exposure": "internal", "band": "low", "risk_score": 2.17},
+    {"cvss": 0.0, "criticality": "high", "exposure": "internet", "band": "info", "risk_score": 0.0}
+  ],
+  "bands": [
+    [10.0, "critical"], [9.0, "critical"], [8.9, "high"], [7.0, "high"], [6.9, "medium"],
+    [4.0, "medium"], [3.9, "low"], [0.1, "low"], [0.0, "info"]
+  ]
+}

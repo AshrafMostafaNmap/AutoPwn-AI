@@ -1,0 +1,12 @@
+"""SHA-256 helpers for evidence, reports and fingerprints."""
+from __future__ import annotations
+
+import hashlib
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def sha256_text(text: str) -> str:
+    return sha256_bytes(text.encode("utf-8"))

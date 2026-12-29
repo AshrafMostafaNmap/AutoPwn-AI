@@ -1,0 +1,93 @@
+# All GitHub Actions are pinned to verified 40-char commit SHAs.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16.16-alpine
+        env: {POSTGRES_USER: autopwn, POSTGRES_DB: autopwn_test, POSTGRES_HOST_AUTH_METHOD: trust}
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U autopwn" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:7.4.11-alpine
+        ports: ["6379:6379"]
+    env:
+      AUTOPWN_TEST_PG: postgresql+psycopg://autopwn@127.0.0.1:5432/autopwn_test
+      AUTOPWN_TEST_REDIS: redis://127.0.0.1:6379/0
+      VENV: .venv
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: {python-version: "3.13"}
+      - run: python -m venv .venv && .venv/bin/pip install -e ".[proxy,browser,dev]"
+      - name: Alembic upgrade head / downgrade -1 / upgrade head
+        run: |
+          .venv/bin/python - <<'PY'
+          import os
+          from alembic import command
+          from autopwn.db.database import Database
+          db = Database.open(os.environ["AUTOPWN_TEST_PG"])
+          with db.engine.begin() as conn:
+              cfg = db._alembic()
+              cfg.attributes["connection"] = conn
+              command.upgrade(cfg, "head")
+              command.downgrade(cfg, "-1")
+              command.upgrade(cfg, "head")
+          db.close()
+          PY
+      - run: bash tools/gate.sh
+      - name: Scripted agent trajectory evaluation
+        run: .venv/bin/python tools/agent_eval.py --suite scripted
+      - name: Static checks (radon, vulture, pip-audit)
+        run: |
+          .venv/bin/radon cc -s -n C autopwn
+          .venv/bin/vulture autopwn --min-confidence 80
+          .venv/bin/pip install --no-cache-dir pip-audit
+          # CVE-2026-137940: Pillow 13.0.0 ImageMath TIFF-only DoS (no upstream fix yet; AutoPwn never uses ImageMath or TIFF).
+          .venv/bin/pip-audit --progress-spinner off --ignore-vuln CVE-2026-137940
+
+  dashboard:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dashboard
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+      - run: npm ci
+      - run: npm run gate
+      - run: npm audit --omit=dev --audit-level=high
+
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Validate shell scripts
+        run: |
+          bash -n install.sh deploy/server/install.sh deploy/server/autopwn-server \
+            tools/verify_isolation.sh tools/pack_release.sh tools/gate.sh
+      - name: Validate compose configuration
+        env:
+          AUTOPWN_PG_PASSWORD: ci-placeholder-pg-password
+          AUTOPWN_REDIS_PASSWORD: ci-placeholder-redis-password
+          AUTOPWN_SECRET: ci-placeholder-secret
+        run: |
+          docker compose -f deploy/server/compose.yaml config --quiet
+          docker compose -f deploy/server/compose.yaml -f deploy/server/compose.lab.yaml config --quiet
+          docker compose -f deploy/server/compose.yaml -f deploy/server/compose.proxy-egress.yaml config --quiet
+          docker compose -f deploy/server/compose.yaml -f deploy/server/compose.elastic-10gb.yaml config --quiet
+          docker compose -f deploy/server/compose.yaml -f deploy/server/compose.lab.yaml -f deploy/server/compose.proxy-egress.yaml -f deploy/server/compose.elastic-10gb.yaml --profile agent-web config --quiet

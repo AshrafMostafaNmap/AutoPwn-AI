@@ -1,0 +1,81 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# tooling caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.import_linter_cache/
+.coverage
+htmlcov/
+
+# per-run output (logs, state, findings, reports) — never committed
+runs/
+
+# local secrets and overrides
+.env
+.env.*
+*.local.toml
+credentials.enc
+credentials.key
+memory.key
+*.db
+Ubuntu_Server_Login.txt
+*Server_Login*.txt
+chat.txt
+repomix-output*.md
+
+# private working documents (kept locally, never published)
+docs/INSTRUCTOR_TASKS.md
+docs/PROJECT_DESCRIPTION.md
+
+# screenshot sources: tools/preview.py writes SVGs, the README uses the PNGs
+docs/preview/*.svg
+
+# editors / OS
+*.bkp
+.$*
+.idea/
+.vscode/
+.DS_Store
+
+# Claude Code agent worktrees (local only)
+.claude/worktrees/
+
+# supervisor's private spec files (never published)
+docs.md
+Graduation_Project_Proposals*
+Automated pentest.md
+
+# internal planning and analysis (contains security findings / sprint plans)
+docs/analysis/
+docs/superpowers/
+
+# local-only state left from v2 (not in the v2-legacy tag; never publish)
+deploy/openvas/run/
+deploy/openvas/greenbone.yml
+deploy/lab/base/html/
+
+# design prototype: generated boards and the Claude Design runtime
+design/prototype/project/
+design/prototype/render/
+design/prototype/shots/
+design/prototype/edgeprof/
+
+# dashboard build & test outputs
+node_modules/
+dashboard/dist/
+dashboard/test-results/
+dashboard/playwright-report/
+
+# local Office lock files, archives, and private working docs
+~$*
+AutoPwn-AI.zip
+project.md
+docs/documents/

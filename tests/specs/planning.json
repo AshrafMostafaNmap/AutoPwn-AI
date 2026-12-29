@@ -1,0 +1,18 @@
+{
+  "gaps": ["not_discovered", "ports_unknown", "versions_unknown", "not_vuln_scanned", "stale"],
+  "stale_after_hours": 24,
+  "max_recon_rounds": 3,
+  "recon_stops": [
+    {"name": "no gaps left", "rounds": [{"gaps": 0, "new": 4}], "stop_after": 1, "why": "no_gaps"},
+    {"name": "a round with nothing new", "rounds": [{"gaps": 5, "new": 4}, {"gaps": 5, "new": 0}], "stop_after": 2, "why": "nothing_new"},
+    {"name": "three rounds", "rounds": [{"gaps": 5, "new": 4}, {"gaps": 4, "new": 2}, {"gaps": 3, "new": 1}], "stop_after": 3, "why": "max_rounds"}
+  ],
+  "limits": {"steps_per_task": 8, "llm_calls_per_turn": 40, "state_tokens": 2000, "questions": 3, "options": [2, 4]},
+  "scenarios": [
+    {"id": "clear_request", "expect": ["plan.proposed", "plan.approved", "task.updated", "session.updated"]},
+    {"id": "missing_data", "expect": ["plan.proposed", "plan.approved", "mode.changed", "plan.proposed"]},
+    {"id": "outside_the_plan", "expect_error": "not_in_task"},
+    {"id": "supervisor_denies", "expect_task": "skipped"},
+    {"id": "restart_midway", "expect": "same task, no tool run repeated"}
+  ]
+}

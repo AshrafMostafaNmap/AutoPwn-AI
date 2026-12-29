@@ -1,0 +1,5 @@
+{
+  "rule": "user B asks for user A's object and gets 404",
+  "objects": ["agent_session", "agent_messages", "agent_plan", "tool_run", "http_flow", "api_token", "student_finding", "student_scan", "student_report"],
+  "staff_exception": {"objects": ["student_finding", "student_scan"], "who": ["admin", "supervisor of the lab"]}
+}

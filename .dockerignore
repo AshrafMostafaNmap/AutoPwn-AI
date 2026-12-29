@@ -1,0 +1,40 @@
+# Keep the build context small, deterministic, and free of local secrets/private docs.
+# The Dockerfile copies only dashboard/, autopwn/, deploy/server/wordlists, pyproject.toml, and README.md.
+.git
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+.mypy_cache
+.import_linter_cache
+
+# Secrets & local runtime files — never enter a container build context.
+.env
+.env.*
+deploy/server/.env
+*Server_Login*.txt
+credentials.enc
+credentials.key
+memory.key
+*.db
+*.bundle
+*.zip
+
+# Dashboard: built fresh inside the multi-stage web builder; never ship host artifacts.
+node_modules
+dashboard/node_modules
+dashboard/dist
+dashboard/test-results
+dashboard/playwright-report
+
+# Not needed in the runtime image.
+tests
+docs
+design
+deploy/lab
+deploy/openvas
+docs.md
+project.md
+Graduation_Project_Proposals*
+repomix-output*.md

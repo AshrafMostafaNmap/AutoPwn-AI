@@ -1,0 +1,24 @@
+# Optional elastic 9-10 GB memory ceiling overlay for hosts with headroom.
+# Usage: docker compose -f compose.yaml -f compose.elastic-10gb.yaml up -d
+# Total mem_limit sum: 9472m (~9.25 GiB < 10 GiB). Zero network or security overrides.
+services:
+  postgres:
+    mem_limit: 768m
+  redis:
+    mem_limit: 256m
+  api:
+    mem_limit: 512m
+  beat:
+    mem_limit: 256m
+  agent:
+    mem_limit: 1536m
+  worker:
+    mem_limit: 2048m
+    environment:
+      GOMEMLIMIT: 1600MiB
+  proxy:
+    mem_limit: 512m
+  browser:
+    mem_limit: 3072m
+  browser-worker:
+    mem_limit: 512m

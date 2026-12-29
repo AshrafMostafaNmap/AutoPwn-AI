@@ -1,0 +1,76 @@
+[project]
+name = "autopwn"
+dynamic = ["version"]
+description = "Automated, continuous penetration testing with a chat-first agent, for authorized targets."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.20.1",
+    "argon2-cffi>=25.1.0",             # password hashing (argon2id)
+    "celery>=5.7.0",
+    "cryptography>=50.0.2,<=50.0.2",  # TLS certificate, secrets vault (mitmproxy 12.x requires <=50.0.2)
+    "fastapi>=0.110",
+    "httpx>=0.27",
+    "jsonschema>=4.18",               # tool arguments
+    "litellm>=1.115.1,<2.0",          # agent only, imported lazily
+    "mcp>=2.4.1,<3.0",
+    "Pillow>=13.0.0",                 # image handling / multimodal vision
+    "psycopg[binary]>=3.3",
+    "pydantic-ai-slim>=2.84.0,<3.0",
+    "PyJWT>=2.15.1,<3",
+    "python-multipart>=0.0.9",        # CSV upload
+    "redis>=5",
+    "sqlalchemy>=2.0.59",
+    "uvicorn[standard]>=0.29",
+]
+
+[project.optional-dependencies]
+browser = ["playwright==1.66.1"]
+proxy = ["mitmproxy>=12.2.2,<13"]
+dev = ["fakeredis>=2.20", "import-linter>=2.1", "pytest>=8", "pytest-asyncio>=0.23", "radon>=6", "ruff>=0.5", "vulture>=2"]
+
+[project.scripts]
+autopwn = "autopwn.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/AshrafMostafaNmap/AutoPwn-AI"
+Repository = "https://github.com/AshrafMostafaNmap/AutoPwn-AI"
+Issues = "https://github.com/AshrafMostafaNmap/AutoPwn-AI/issues"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.dynamic]
+version = { attr = "autopwn.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["autopwn*"]
+
+[tool.setuptools.package-data]
+"autopwn.domain" = ["*.json"]
+"autopwn.db" = ["migrations/*.py", "migrations/*.mako", "migrations/versions/*.py"]
+"autopwn.agent" = ["prompts/*.md"]
+"autopwn.services" = ["builtin_skills/*.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = ["pg: needs PostgreSQL (AUTOPWN_TEST_PG)", "redis: needs Redis (AUTOPWN_TEST_REDIS)", "lab: scans the cyber range (AUTOPWN_TEST_LAB=1)"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["design", "docs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "C901"]
+ignore = ["E501", "UP042"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 15
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Body", "fastapi.Query", "fastapi.Header"]

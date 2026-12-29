@@ -1,0 +1,202 @@
+<div class="{{ root }}">
+<sc-if value="{{ vLogin }}" hint-placeholder-val="{{ false }}">
+<main class="col scroll" style="flex:1;align-items:center;justify-content:center;padding:32px 20px">
+  <div class="col" style="width:100%;max-width:340px;gap:36px;align-items:center">
+    @@ANIM4@@
+    <form class="col rise" style="gap:14px;width:100%;animation-delay:.5s" onSubmit="{{ signIn }}">
+      <div class="col" style="gap:6px"><label class="s13 b" for="u">Username</label><input class="in" style="height:42px" id="u" autocomplete="username"></div>
+      <div class="col" style="gap:6px"><label class="s13 b" for="p">Password</label><input class="in" style="height:42px" id="p" type="password" autocomplete="current-password"></div>
+      <button type="submit" class="btn p" style="height:42px;margin-top:6px">Sign in</button>
+    </form>
+    <p class="s13 t3" style="text-align:center">For authorized lab targets only.</p>
+  </div>
+</main>
+</sc-if>
+
+<sc-if value="{{ vApp }}" hint-placeholder-val="{{ true }}">
+<sc-if value="{{ anyMenu }}" hint-placeholder-val="{{ false }}"><button class="ov" aria-label="Close menu" tabindex="-1" onClick="{{ closeMenu }}"></button></sc-if>
+
+<aside class="{{ sideCls }}" aria-label="Main navigation" style="z-index:{{ sideZ }}">
+  <div class="row" style="height:60px;padding:0 10px 0 20px;flex:none"><button onClick="{{ newSession }}" aria-label="AutoPwn, new session" style="display:flex">@@LOCK2@@</button></div>
+  <div class="col" style="padding:0 10px;gap:1px;flex:none">
+    <button class="ni" onClick="{{ newSession }}" style="color:var(--tx);font-weight:500;display:{{ newDisp }}">@i(plus)New session</button>
+    <sc-for list="{{ nav }}" as="n" hint-placeholder-count="6"><button class="ni {{ n.cls }}" onClick="{{ n.go }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="{{ n.icon }}"></path></svg><span class="sp">{{ n.label }}</span><sc-if value="{{ n.badge }}" hint-placeholder-val="{{ false }}"><span class="s12 num" style="color:var(--warn);font-weight:600">{{ n.badge }}</span></sc-if></button></sc-for>
+    <sc-if value="{{ hasMore }}" hint-placeholder-val="{{ true }}"><button class="ni" onClick="{{ toggleMore }}" aria-expanded="{{ more }}">@i(dots)<span class="sp">{{ moreLabel }}</span></button></sc-if>
+  </div>
+  <div class="scroll" style="flex:1;padding:4px 10px 12px;min-height:0">
+    <sc-if value="{{ canChat }}" hint-placeholder-val="{{ true }}">
+    <sc-for list="{{ groups }}" as="g" hint-placeholder-count="2"><div><div class="lab">{{ g.label }}</div>
+      <sc-for list="{{ g.items }}" as="s" hint-placeholder-count="3"><button class="ni {{ s.cls }}" onClick="{{ s.go }}"><span class="el sp">{{ s.title }}</span><sc-if value="{{ s.dot }}" hint-placeholder-val="{{ false }}"><span class="dot {{ s.dot }}" role="img" aria-label="{{ s.dotLabel }}"></span></sc-if></button></sc-for>
+    </div></sc-for>
+    </sc-if>
+  </div>
+  <div style="position:relative;padding:8px 10px;border-top:1px solid var(--line);flex:none">
+    <sc-if value="{{ mUser }}" hint-placeholder-val="{{ false }}"><div class="pop" style="left:10px;right:10px;bottom:62px">
+      <div class="lab" style="padding:6px 10px 2px">Lab</div>
+      <sc-for list="{{ labs }}" as="l" hint-placeholder-count="2"><button class="mi" onClick="{{ l.go }}"><span class="sp">{{ l.name }}</span><sc-if value="{{ l.on }}" hint-placeholder-val="{{ false }}">@i(check)</sc-if></button></sc-for>
+      <div class="lab" style="padding:8px 10px 2px">Preview as</div>
+      <sc-for list="{{ roles }}" as="r" hint-placeholder-count="4"><button class="mi" onClick="{{ r.go }}"><span class="sp">{{ r.label }}</span><sc-if value="{{ r.on }}" hint-placeholder-val="{{ false }}">@i(check)</sc-if></button></sc-for>
+      <div style="height:1px;background:var(--line);margin:6px 0"></div>
+      <button class="mi" role="switch" aria-checked="{{ isDark }}" onClick="{{ toggleDark }}"><span class="sp">Dark theme</span><span class="sw {{ darkSw }}"></span></button>
+      <button class="mi" onClick="{{ signOut }}">Sign out</button>
+    </div></sc-if>
+    <button class="ni" style="height:46px;padding:0 8px" onClick="{{ openUser }}" aria-haspopup="menu" aria-expanded="{{ mUser }}"><span style="width:30px;height:30px;border-radius:8px;background:var(--line);color:var(--tx);display:grid;place-items:center;font-size:12px;font-weight:600;flex:none">{{ me.ini }}</span><span class="col sp" style="line-height:1.3;min-width:0"><span class="b el" style="color:var(--tx)">{{ me.name }}</span><span class="s12 t3 el">{{ me.sub }}</span></span>@i(updown)</button>
+  </div>
+</aside>
+
+<div class="main">
+
+<sc-if value="{{ vHome }}" hint-placeholder-val="{{ true }}">
+  <div class="top"><button class="ib burger" aria-label="Open navigation" onClick="{{ toggleSide }}">@i(menu)</button></div>
+  <div class="col" style="flex:1;align-items:center;justify-content:center;padding:0 20px 110px;min-height:0">
+    <div class="col" style="width:100%;max-width:696px;gap:26px;align-items:center">
+      @@MARK5@@
+      <h1 style="font-size:28px;font-weight:600;letter-spacing:-.025em;text-align:center;line-height:1.2">What should we test today?</h1>
+      @@COMPOSER@@
+      <div class="row rise" style="flex-wrap:wrap;justify-content:center;animation-delay:.15s">
+        <sc-for list="{{ ideas }}" as="i" hint-placeholder-count="3"><button class="btn g" style="border:1px solid var(--line);font-weight:400" onClick="{{ i.go }}">{{ i.label }}</button></sc-for>
+      </div>
+    </div>
+  </div>
+</sc-if>
+
+<sc-if value="{{ vChat }}" hint-placeholder-val="{{ false }}">
+  <header class="top ln"><button class="ib burger" aria-label="Open navigation" onClick="{{ toggleSide }}">@i(menu)</button><h1 class="b el" style="font-size:14px">{{ title }}</h1><span class="scope mono hm" title="{{ targetTip }}">{{ target }}</span><span class="sp"></span><sc-if value="{{ isLive }}" hint-placeholder-val="{{ true }}"><button class="ib {{ inspCls }}" aria-label="Toggle details panel" aria-pressed="{{ insp }}" onClick="{{ toggleInsp }}">@i(panel)</button></sc-if></header>
+  <sc-if value="{{ hasNow }}" hint-placeholder-val="{{ true }}"><button class="now" onClick="{{ openTasks }}" aria-label="Open tasks"><span class="sq {{ now.c }}" style="margin:0"></span><span class="el" aria-live="polite">{{ now.t }}</span><span class="sp"></span><span class="cells" aria-hidden="true"><sc-for list="{{ cells }}" as="c" hint-placeholder-count="5"><i class="{{ c.c }}"></i></sc-for></span><span class="t3 num">{{ count }}</span></button></sc-if>
+  <div style="flex:1;display:flex;min-height:0;position:relative">
+  <div class="col" style="flex:1;min-width:0">
+  <div class="scroll" ref="{{ scRef }}" style="flex:1;min-height:0"><div class="conv">
+    <div class="um rise">{{ ask }}</div>
+    <sc-if value="{{ isLive }}" hint-placeholder-val="{{ true }}">
+      <sc-if value="{{ p0 }}" hint-placeholder-val="{{ false }}"><div class="row rise" style="gap:12px;font-size:14px">@@LOAD@@<span class="sh">Reading what we already know about web01</span></div></sc-if>
+      <sc-if value="{{ p1 }}" hint-placeholder-val="{{ true }}">
+        <button class="tl rise {{ r0.cls }}" onClick="{{ r0.go }}"><span class="ic">@i(check)</span><span class="el sp">Read 5 assets, 7 past findings and scan coverage</span><span class="t3 s13 num">0.6 s</span></button>
+        <p style="text-wrap:pretty"><sc-for list="{{ tp }}" as="w" hint-placeholder-count="12"><span class="w" style="animation-delay:{{ w.d }}">{{ w.t }}</span></sc-for></p>
+      </sc-if>
+      <sc-if value="{{ askOpen }}" hint-placeholder-val="{{ false }}"><div class="card rise col" style="padding:15px 18px 12px;gap:10px;animation-delay:.3s"><span class="sb" style="font-size:14px">How much of web01 should I look at?</span><div class="hl col"><sc-for list="{{ depths }}" as="d" hint-placeholder-count="2"><button class="opt" onClick="{{ d.go }}"><span class="sp"><span class="b">{{ d.t }}</span><br><span class="t3 s13">{{ d.s }}</span></span><span class="t3">@i(right)</span></button></sc-for></div></div></sc-if>
+      <sc-if value="{{ asked }}" hint-placeholder-val="{{ true }}"><div class="um rise">{{ depth }}</div></sc-if>
+      <sc-if value="{{ reconAsk }}" hint-placeholder-val="{{ false }}"><div class="card rise col" style="padding:15px 18px 18px;gap:12px;font-size:14px"><div><span class="sb">Look at web01 before planning?</span><br><span class="t3">This scan touches the target. The plan comes after it.</span></div><div class="kv"><span>Tool</span><span>nmap, port scan</span><span>Target</span><span class="mono">172.30.66.21</span><span>Stops</span><span>When nothing new turns up, or after 3 rounds</span></div><div class="row" style="gap:6px"><button class="btn p" onClick="{{ okRecon }}">Run scan</button><button class="btn g" onClick="{{ changePlan }}">Change</button></div></div></sc-if>
+      <sc-if value="{{ reconRun }}" hint-placeholder-val="{{ false }}"><div class="row rise" style="gap:12px;font-size:14px">@@LOAD@@<span class="sh">Scanning web01, round 1 of up to 3</span></div></sc-if>
+      <sc-if value="{{ reconOk }}" hint-placeholder-val="{{ true }}"><button class="tl rise {{ rc.cls }}" onClick="{{ rc.go }}"><span class="ic">@i(check)</span><span class="el sp">Scanned web01 in 2 rounds, 3 open ports</span><span class="t3 s13 num">21.6 s</span></button></sc-if>
+      <sc-if value="{{ drafting }}" hint-placeholder-val="{{ false }}"><div class="row rise" style="gap:12px;font-size:14px">@@LOAD@@<span class="sh">Writing the plan</span></div></sc-if>
+      <sc-if value="{{ s1 }}" hint-placeholder-val="{{ true }}">
+        <p style="text-wrap:pretty"><sc-for list="{{ t1 }}" as="w" hint-placeholder-count="12"><span class="w" style="animation-delay:{{ w.d }}">{{ w.t }}</span></sc-for></p>
+        <div class="card rise" style="animation-delay:.35s">
+          <button class="row" style="width:100%;padding:13px 18px;font-size:14px" onClick="{{ togglePlan }}" aria-expanded="{{ planOpen }}"><span class="sb">Plan</span><span class="t3">{{ planNote }}</span><span class="sp"></span><sc-if value="{{ approved }}" hint-placeholder-val="{{ false }}"><span class="t3" style="display:grid;transition:transform .2s;transform:rotate({{ planRot }})">@i(down)</span></sc-if></button>
+          <sc-if value="{{ planOpen }}" hint-placeholder-val="{{ true }}">
+          <ol style="padding:0 18px 8px">
+            <sc-for list="{{ plan }}" as="p" hint-placeholder-count="3"><li style="display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:12px;padding:8px 0;font-size:14px;line-height:1.5"><span class="t3 num">{{ p.n }}</span><span><span class="b">{{ p.t }}</span><br><span class="t3 s13">{{ p.s }}</span></span><span class="s13" style="color:{{ p.c }}">{{ p.k }}</span></li></sc-for>
+          </ol>
+          </sc-if>
+          <sc-if value="{{ awaiting }}" hint-placeholder-val="{{ true }}"><div class="row" style="padding:8px 18px 18px;gap:6px"><button class="btn p" onClick="{{ approve }}">Approve plan</button><button class="btn g" onClick="{{ changePlan }}">Change plan</button></div></sc-if>
+        </div>
+      </sc-if>
+      <sc-if value="{{ s2 }}" hint-placeholder-val="{{ false }}">
+        <button class="tl rise {{ r1.cls }}" onClick="{{ r1.go }}"><sc-if value="{{ r1.run }}" hint-placeholder-val="{{ false }}"><span class="ic" style="width:24px">@@LOAD@@</span><span class="sh el">Identifying exact versions on web01</span></sc-if><sc-if value="{{ r1.ok }}" hint-placeholder-val="{{ true }}"><span class="ic">@i(check)</span><span class="el sp">Identified 3 services on web01</span><span class="t3 s13 num">8.4 s</span></sc-if></button>
+      </sc-if>
+      <sc-if value="{{ s3 }}" hint-placeholder-val="{{ false }}">
+        <p><sc-for list="{{ t2 }}" as="w" hint-placeholder-count="12"><span class="w" style="animation-delay:{{ w.d }}">{{ w.t }}</span></sc-for></p>
+        <button class="tl rise {{ r2.cls }}" onClick="{{ r2.go }}"><sc-if value="{{ r2.run }}" hint-placeholder-val="{{ false }}"><span class="ic" style="width:24px">@@LOAD@@</span><span class="sh el">Checking web01 against known CVEs</span></sc-if><sc-if value="{{ r2.ok }}" hint-placeholder-val="{{ true }}"><span class="ic">@i(check)</span><span class="el sp">Checked web01 against known CVEs, 1 match</span><span class="t3 s13 num">12.1 s</span></sc-if></button>
+      </sc-if>
+      <sc-if value="{{ s4 }}" hint-placeholder-val="{{ false }}">
+        <p style="text-wrap:pretty"><sc-for list="{{ t3 }}" as="w" hint-placeholder-count="12"><span class="w" style="animation-delay:{{ w.d }}">{{ w.t }}</span></sc-for></p>
+        <button class="card rise" style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 26px;width:100%;padding:15px 18px;line-height:1.45" onClick="{{ openF }}"><span class="sv"><span class="lv l4"><i></i><i></i><i></i><i></i></span>Critical</span><span class="s12 t3">CVSS</span><span class="s12 t3">Risk here</span><span class="b" style="font-size:15px">Apache 2.4.49 path traversal<br><span class="t3 s13" style="font-weight:400">CVE-2021-41773 on web01, port 80. {{ fState }}</span></span><span class="num" style="font-size:22px;font-weight:600;letter-spacing:-.02em">9.8</span><span class="num" style="font-size:22px;font-weight:600;letter-spacing:-.02em">6.9</span></button>
+      </sc-if>
+      <sc-if value="{{ ask4 }}" hint-placeholder-val="{{ false }}">
+        <div class="rise col" style="gap:12px;background:var(--warns);border-radius:14px;padding:15px 18px;font-size:14px;animation-delay:.25s">
+          <div><span class="sb">{{ apTitle }}</span><br><span class="t2">One read-only request to confirm the traversal is real.</span></div>
+          <code class="mono" style="font-size:12.5px;word-break:break-all;color:var(--tx2)">GET /cgi-bin/.%2e/.%2e/etc/hostname</code>
+          <sc-if value="{{ staff }}" hint-placeholder-val="{{ true }}"><div class="row" style="gap:6px"><button class="btn p" onClick="{{ yes }}">Approve check</button><button class="btn g" onClick="{{ no }}">Deny</button></div></sc-if>
+        </div>
+      </sc-if>
+      <sc-if value="{{ s5 }}" hint-placeholder-val="{{ false }}">
+        <button class="tl rise {{ r3.cls }}" onClick="{{ r3.go }}"><sc-if value="{{ r3.run }}" hint-placeholder-val="{{ false }}"><span class="ic" style="width:24px">@@LOAD@@</span><span class="sh el">Confirming the path traversal</span></sc-if><sc-if value="{{ r3.ok }}" hint-placeholder-val="{{ true }}"><span class="ic">@i(check)</span><span class="el sp">Confirmed the path traversal with one request</span><span class="t3 s13 num">0.3 s</span></sc-if></button>
+      </sc-if>
+      <sc-if value="{{ end }}" hint-placeholder-val="{{ false }}">
+        <p style="text-wrap:pretty"><sc-for list="{{ t4 }}" as="w" hint-placeholder-count="12"><span class="w" style="animation-delay:{{ w.d }}">{{ w.t }}</span></sc-for></p>
+        <div class="row rise" style="flex-wrap:wrap;animation-delay:.5s"><button class="btn" onClick="{{ openF }}">Open finding</button><button class="btn" onClick="{{ goReports }}">See reports</button></div>
+      </sc-if>
+      <sc-if value="{{ stopped }}" hint-placeholder-val="{{ false }}"><div class="row rise" style="font-size:14px;gap:14px"><span class="t2">You stopped this run.</span><button class="btn" onClick="{{ resume }}">Resume</button></div></sc-if>
+      <sc-for list="{{ extra }}" as="x" hint-placeholder-count="0"><div class="col" style="gap:18px"><div class="um rise">{{ x.u }}</div><p class="rise">{{ x.a }}</p></div></sc-for>
+    </sc-if>
+    <sc-if value="{{ isOld }}" hint-placeholder-val="{{ false }}">
+      <sc-for list="{{ oldRuns }}" as="o" hint-placeholder-count="1"><div class="tl"><span class="ic">@i(check)</span><span class="el sp">{{ o.t }}</span><span class="t3 s13 num">{{ o.d }}</span></div></sc-for>
+      <sc-for list="{{ oldText }}" as="o" hint-placeholder-count="2"><p class="rise" style="text-wrap:pretty">{{ o }}</p></sc-for>
+    </sc-if>
+  </div></div>
+  <div style="padding:0 20px 18px;flex:none"><div style="max-width:696px;margin:0 auto">@@COMPOSER@@</div></div>
+  </div>
+
+  <sc-if value="{{ insp }}" hint-placeholder-val="{{ true }}">
+  <aside class="insp" aria-label="Session details">
+    <div class="row" style="gap:2px;padding:10px 12px;flex:none" role="tablist"><sc-for list="{{ tabs }}" as="t" hint-placeholder-count="3"><button role="tab" aria-selected="{{ t.on }}" class="tab {{ t.cls }}" onClick="{{ t.go }}">{{ t.label }}</button></sc-for><span class="sp"></span><button class="ib" aria-label="Close details panel" onClick="{{ toggleInsp }}">@i(x)</button></div>
+    <div class="scroll" style="flex:1;padding:4px 12px 20px">
+      <sc-if value="{{ tSteps }}" hint-placeholder-val="{{ true }}">
+        <sc-for list="{{ phases }}" as="p" hint-placeholder-count="4"><section class="ph"><h2 class="s12 t3" style="font-weight:500;padding:0 10px 3px">{{ p.n }}</h2><ol><sc-for list="{{ p.tasks }}" as="r" hint-placeholder-count="2"><li class="tk {{ r.cls }}">
+          <button class="tkb" onClick="{{ r.go }}" aria-expanded="{{ r.open }}"><span class="mk" role="img" aria-label="{{ r.sn }}"><sc-if value="{{ r.tick }}" hint-placeholder-val="{{ true }}">@i(check)</sc-if><sc-if value="{{ r.box }}" hint-placeholder-val="{{ false }}"><span class="bx {{ r.st }}"></span></sc-if></span><span class="sp tt">{{ r.t }}</span><span class="s12 num td">{{ r.d }}</span></button>
+          <sc-if value="{{ r.open }}" hint-placeholder-val="{{ false }}"><div class="col rise" style="gap:12px;padding:4px 10px 16px 38px"><div class="kv"><span>Tool</span><span class="mono">{{ r.tool }}</span><span>Target</span><span class="mono">{{ r.target }}</span><span>Access</span><span>{{ r.k }}</span></div><sc-if value="{{ r.raw }}" hint-placeholder-val="{{ true }}"><div class="col" style="gap:6px"><span class="s12 t3">Raw output, treated as untrusted data</span><div class="raw mono">{{ r.raw }}</div></div></sc-if></div></sc-if>
+        </li></sc-for></ol></section></sc-for>
+        <sc-if value="{{ noTasks }}" hint-placeholder-val="{{ false }}"><p class="s13 t3" style="padding:8px 10px">The plan appears here once the agent has one.</p></sc-if>
+      </sc-if>
+      <sc-if value="{{ tHttp }}" hint-placeholder-val="{{ false }}"><div class="hl" style="padding:0 10px"><sc-for list="{{ flows }}" as="f" hint-placeholder-count="3"><div class="col" style="padding:10px 0;gap:2px"><div class="row"><span class="mono s12" style="word-break:break-all;flex:1">{{ f.m }} {{ f.u }}</span><span class="s12 b num" style="color:{{ f.c }}">{{ f.st }}</span></div><span class="s12 t3">{{ f.n }}</span></div></sc-for><sc-if value="{{ noFlows }}" hint-placeholder-val="{{ false }}"><p class="s13 t3" style="padding:8px 0">No web requests yet. They show up here once a step uses the proxy.</p></sc-if></div></sc-if>
+      <sc-if value="{{ tCtx }}" hint-placeholder-val="{{ false }}"><div class="col" style="gap:22px;padding:6px 10px"><div class="kv"><span>Lab</span><span>{{ labName }}</span><span>Scope</span><span class="mono">172.30.66.0/24</span><span>Your slice</span><span>{{ slice }}</span><span>Exposure</span><span>Internal, 0.7</span><span>Model</span><span>{{ model.n }}</span></div>
+        <div class="col" style="gap:8px"><div class="row s13"><span class="t3">Tokens</span><span class="sp"></span><span class="num">{{ tok }} of 200,000</span></div><div style="height:4px;background:var(--line);border-radius:4px;overflow:hidden"><div style="height:100%;width:{{ tokW }};background:var(--tx);border-radius:4px;transition:width .6s"></div></div></div>
+        <div class="col" style="gap:6px"><span class="s13 t3">Secrets are hidden from the model</span><div class="raw mono">Cookie: session=«secret:7f3a»</div></div></div></sc-if>
+    </div>
+  </aside>
+  </sc-if>
+  </div>
+</sc-if>
+
+<sc-if value="{{ vPage }}" hint-placeholder-val="{{ false }}">
+  <div class="top" style="height:32px"><button class="ib burger" aria-label="Open navigation" onClick="{{ toggleSide }}">@i(menu)</button></div>
+  <div style="flex:1;display:flex;min-height:0;position:relative"><div class="scroll" style="flex:1;min-width:0"><div class="page">
+    <div class="row" style="align-items:flex-end;gap:16px;flex-wrap:wrap"><div class="sp"><h1 class="ttl">{{ pg.t }}</h1><p class="t3" style="margin-top:3px">{{ pg.s }}</p></div><sc-if value="{{ pg.a }}" hint-placeholder-val="{{ false }}"><button class="btn p">{{ pg.a }}</button></sc-if></div>
+
+    <sc-if value="{{ vOverview }}" hint-placeholder-val="{{ false }}">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:20px 0;padding:4px 0"><sc-for list="{{ bands }}" as="b" hint-placeholder-count="5"><button class="col" style="gap:8px;align-items:flex-start" onClick="{{ b.go }}"><span class="num" style="font-size:34px;font-weight:600;letter-spacing:-.03em;line-height:1">{{ b.n }}</span><span class="sv t2"><span class="lv {{ b.l }}"><i></i><i></i><i></i><i></i></span>{{ b.label }}</span></button></sc-for></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:40px 56px;margin-top:14px">
+        <section class="col" style="gap:14px"><h2 class="sb" style="font-size:15px">Open critical and high findings, last 6 scans</h2><div><div class="bars" role="img" aria-label="Scan 98: 9. Scan 99: 8. Scan 100: 8. Scan 101: 6. Scan 102: 5. Scan 103: 3."><sc-for list="{{ trend }}" as="b" hint-placeholder-count="6"><div class="bar {{ b.cls }}"><b class="num">{{ b.n }}</b><i style="height:{{ b.h }}"></i></div></sc-for></div><div class="row" style="gap:10px;padding-top:6px"><sc-for list="{{ trend }}" as="b" hint-placeholder-count="6"><span class="s12 t3 num" style="flex:1;text-align:center">{{ b.x }}</span></sc-for></div></div></section>
+        <section class="col" style="gap:6px"><h2 class="sb" style="font-size:15px">Needs a decision</h2><div class="hl"><sc-for list="{{ todo }}" as="d" hint-placeholder-count="3"><button class="row" style="width:100%;padding:12px 0;gap:12px" onClick="{{ d.go }}"><span class="col sp"><span class="b">{{ d.t }}</span><span class="s13 t3">{{ d.s }}</span></span><span class="t3">@i(right)</span></button></sc-for></div></section>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ vFind }}" hint-placeholder-val="{{ false }}">
+      <div class="row" style="flex-wrap:wrap;gap:8px 2px"><sc-for list="{{ filt }}" as="f" hint-placeholder-count="5"><button class="tab {{ f.cls }}" aria-pressed="{{ f.on }}" onClick="{{ f.go }}">{{ f.label }}</button></sc-for><span class="sp"></span><div style="width:220px"><input class="in" aria-label="Search findings" placeholder="Search findings" value="{{ q }}" onInput="{{ onQ }}" onChange="{{ onQ }}"></div></div>
+      <div><div class="tr fg th hm" style="border:0;padding-top:0;padding-bottom:8px"><span>Severity</span><span>Finding</span><span>CVSS</span><span>Risk</span><span>State</span></div>
+      <sc-for list="{{ finds }}" as="f" hint-placeholder-count="6"><button class="tr fg {{ f.cls }}" onClick="{{ f.go }}"><span class="sv"><span class="lv {{ f.l }}"><i></i><i></i><i></i><i></i></span>{{ f.band }}</span><span style="min-width:0"><span class="b el" style="display:block">{{ f.title }}</span><span class="s13 t3 el" style="display:block">{{ f.asset }}, port {{ f.port }}. Found by {{ f.src }}</span></span><span class="num hm">{{ f.cvss }}</span><span class="num sb">{{ f.risk }}</span><span class="s13 t2 hm">{{ f.state }}</span></button></sc-for>
+      <sc-if value="{{ noFinds }}" hint-placeholder-val="{{ false }}"><p class="t3" style="padding:28px 12px">No findings match. Clear the search or choose another severity.</p></sc-if></div>
+    </sc-if>
+
+    <sc-if value="{{ vScans }}" hint-placeholder-val="{{ false }}"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:40px 56px;align-items:start">
+      <div><sc-for list="{{ scans }}" as="s" hint-placeholder-count="4"><button class="tr {{ s.cls }}" style="grid-template-columns:10px minmax(0,1fr) auto" onClick="{{ s.go }}"><span class="sq {{ s.sq }}" style="margin:0"></span><span style="min-width:0"><span class="b el" style="display:block">{{ s.n }}</span><span class="s13 t3 el" style="display:block">{{ s.m }}</span></span><span class="s13 t2">{{ s.st }}</span></button></sc-for></div>
+      <section><h2 class="sb" style="font-size:15px;margin-bottom:16px">{{ scan.n }}</h2><ol><sc-for list="{{ stages }}" as="g" hint-placeholder-count="9"><li class="stg"><span class="sq {{ g.sq }}"></span><span><span class="b" style="color:{{ g.c }}">{{ g.n }}</span><br><span class="s13 t3">{{ g.r }}</span></span><span class="s13 t3 num">{{ g.d }}</span></li></sc-for></ol></section>
+    </div></sc-if>
+
+    <sc-if value="{{ vAppr }}" hint-placeholder-val="{{ false }}"><div class="col" style="gap:14px;max-width:760px"><sc-for list="{{ apprs }}" as="a" hint-placeholder-count="2"><article class="card col" style="gap:14px;padding:18px 20px"><div class="row" style="align-items:flex-start"><div class="sp"><h2 class="sb" style="font-size:15px">{{ a.t }}</h2><p class="s13 t3" style="margin-top:2px">{{ a.by }}</p></div><span class="scope mono">{{ a.ip }}</span></div><div class="raw mono">{{ a.req }}</div><sc-if value="{{ a.open }}" hint-placeholder-val="{{ true }}"><div class="row" style="gap:6px"><button class="btn p" onClick="{{ a.yes }}" disabled="{{ viewer }}">Approve check</button><button class="btn g" onClick="{{ a.no }}" disabled="{{ viewer }}">Deny</button></div></sc-if><sc-if value="{{ a.done }}" hint-placeholder-val="{{ false }}"><p class="b rise" style="color:{{ a.c }}">{{ a.done }}</p></sc-if></article></sc-for></div></sc-if>
+
+    <sc-if value="{{ vModels }}" hint-placeholder-val="{{ false }}">
+      <section><div class="row" style="margin-bottom:6px"><h2 class="sb sp" style="font-size:15px">Providers</h2><button class="btn" onClick="{{ test }}">{{ testLabel }}</button></div><sc-for list="{{ provs }}" as="p" hint-placeholder-count="3"><div class="tr" style="grid-template-columns:130px minmax(0,1fr) auto"><span class="b">{{ p.n }}</span><span class="mono t3 s13 el">{{ p.k }}</span><span class="s13" style="color:{{ p.c }}">{{ p.s }}</span></div></sc-for></section>
+      <section><h2 class="sb" style="font-size:15px;margin-bottom:2px">Approved models</h2><p class="t3 s13" style="margin-bottom:8px">People can pick only the models you turn on.</p><sc-for list="{{ models }}" as="m" hint-placeholder-count="4"><div class="tr" style="grid-template-columns:minmax(0,1fr) minmax(0,130px) minmax(0,110px) 40px"><span><span class="b">{{ m.n }}</span><br><span class="s13 t3">{{ m.p }}. {{ m.tc }}</span></span><span class="s13 t2 num">{{ m.ctx }}</span><span class="s13 t2 num">{{ m.pr }}</span><button class="sw {{ m.sw }}" role="switch" aria-checked="{{ m.on }}" aria-label="{{ m.al }}" onClick="{{ m.go }}"></button></div></sc-for></section>
+      <section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:20px;max-width:680px"><div class="col" style="gap:6px"><label class="b" for="bu">Tokens per user</label><input class="in num" id="bu" value="{{ bu }}" onInput="{{ onBu }}" onChange="{{ onBu }}"></div><div class="col" style="gap:6px"><label class="b" for="bl">Tokens per lab</label><input class="in num" id="bl" value="{{ bl }}" onInput="{{ onBl }}" onChange="{{ onBl }}"></div></section>
+    </sc-if>
+
+    <sc-if value="{{ vList }}" hint-placeholder-val="{{ false }}"><div style="overflow-x:auto"><div style="min-width:560px"><div class="tr th" style="border:0;padding-top:0;padding-bottom:8px;grid-template-columns:{{ lst.g }}"><sc-for list="{{ lst.h }}" as="h" hint-placeholder-count="4"><span>{{ h }}</span></sc-for></div><sc-for list="{{ lst.r }}" as="r" hint-placeholder-count="5"><div class="tr" style="grid-template-columns:{{ lst.g }}"><sc-for list="{{ r }}" as="c" hint-placeholder-count="4"><span class="{{ c.k }}">{{ c.v }}</span></sc-for></div></sc-for></div></div></sc-if>
+  </div></div>
+
+  <sc-if value="{{ fd.open }}" hint-placeholder-val="{{ false }}"><aside class="insp" style="width:420px;margin-top:-32px" aria-label="Finding details"><div class="row" style="padding:10px 12px 4px 22px"><span class="s13 t3 mono">{{ fd.id }}</span><span class="sp"></span><button class="ib" aria-label="Close finding" onClick="{{ closeF }}">@i(x)</button></div>
+    <div class="scroll col" style="flex:1;padding:4px 22px 24px;gap:22px">
+      <div class="col" style="gap:8px"><span class="sv"><span class="lv {{ fd.l }}"><i></i><i></i><i></i><i></i></span>{{ fd.band }}</span><h2 style="font-size:20px;font-weight:600;letter-spacing:-.015em;line-height:1.3">{{ fd.title }}</h2><span class="t3 s13">{{ fd.cve }}</span></div>
+      <div class="col" style="gap:8px"><div class="row" style="gap:36px"><div><div class="s12 t3">CVSS</div><div class="num" style="font-size:26px;font-weight:600;letter-spacing:-.02em">{{ fd.cvss }}</div></div><div><div class="s12 t3">Risk in this lab</div><div class="num" style="font-size:26px;font-weight:600;letter-spacing:-.02em">{{ fd.risk }}</div></div></div>
+      <p class="s13 t3">CVSS {{ fd.cvss }} × criticality {{ fd.crit }} × exposure 0.7</p></div>
+      <div class="kv"><span>State</span><span class="b">{{ fd.state }}</span><span>Asset</span><span>{{ fd.asset }}, port {{ fd.port }}</span><span>Found by</span><span>{{ fd.src }}, {{ fd.seen }}</span></div>
+      <div class="col" style="gap:6px"><span class="s13 b">Evidence</span><div class="raw mono">{{ fd.ev }}</div></div>
+      <sc-if value="{{ form }}" hint-placeholder-val="{{ false }}"><div class="col rise" style="gap:8px"><label class="s13 b" for="why">{{ formLabel }}</label><input class="in" id="why" value="{{ why }}" onInput="{{ onWhy }}" onChange="{{ onWhy }}" placeholder="Reason"><div class="row"><button class="btn p" disabled="{{ noWhy }}" onClick="{{ saveForm }}">{{ formBtn }}</button><button class="btn g" onClick="{{ cancelForm }}">Cancel</button></div></div></sc-if>
+      <sc-if value="{{ note }}" hint-placeholder-val="{{ false }}"><p class="s13 b rise" style="color:var(--ac)">{{ note }}</p></sc-if>
+      <sc-if value="{{ acts }}" hint-placeholder-val="{{ true }}"><div class="row" style="flex-wrap:wrap"><button class="btn p" onClick="{{ retest }}">Retest</button><sc-if value="{{ staff }}" hint-placeholder-val="{{ true }}"><button class="btn" onClick="{{ doFp }}">False positive</button><button class="btn" onClick="{{ doRa }}">Accept risk</button></sc-if></div></sc-if>
+    </div></aside></sc-if>
+  </div>
+</sc-if>
+</div>
+</sc-if>
+</div>

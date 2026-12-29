@@ -1,0 +1,16 @@
+# Optional overlay (ADR G98): scoped proxy-only internet egress for authorized external labs.
+# Enabled with `install.sh --server --with-proxy --with-proxy-egress`, `autopwn-server proxy-egress on`,
+# `.proxy-egress-on`, or `AUTOPWN_PROXY_EGRESS=1`.
+#
+# Attaches ONLY `proxy` to `egress` (gw_priority: 100). `api`, `beat`, `browser`, and
+# `browser-worker` stay isolated with zero outbound NAT routes. ProxyGate enforces resolved-IP
+# scope checks plus an unconditional SSRF/IMDS/loopback/unspecified deny guard.
+# Mapping syntax merges cleanly with `lab` when compose.lab.yaml is also active.
+services:
+  proxy:
+    networks:
+      egress:
+        gw_priority: 100
+      backend:
+        gw_priority: 0
+      agent_net: {}

@@ -1,0 +1,64 @@
+# AutoPwn cyber range: the only network that tests and demos may scan (rule B7).
+#
+#   docker compose -f deploy/lab/docker-compose.yml up -d --build
+#   python tools/stage_check.py
+#   docker compose -f deploy/lab/docker-compose.yml down
+#
+# `internal: true` gives the machines no route to the internet. Nothing is published on the
+# host; the scanner reaches them on the lab subnet.
+name: autopwn-lab
+
+x-machine: &machine
+  image: autopwn-lab:v1
+  restart: unless-stopped
+  mem_limit: 256m
+  logging: &log
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  web:
+    <<: *machine
+    build: ./base
+    command: ["nginx", "-g", "daemon off;"]
+    networks: {lab: {ipv4_address: 172.30.66.10}}
+  ftp:
+    <<: *machine
+    command: ["vsftpd", "/etc/vsftpd/vsftpd.conf"]
+    networks: {lab: {ipv4_address: 172.30.66.11}}
+  ssh:
+    <<: *machine
+    command: ["/usr/sbin/sshd", "-D", "-e"]
+    networks: {lab: {ipv4_address: 172.30.66.12}}
+  lab-redis:
+    <<: *machine
+    command: ["redis-server", "--protected-mode", "no", "--bind", "0.0.0.0"]
+    networks: {lab: {ipv4_address: 172.30.66.13}}
+  db:
+    <<: *machine
+    command: ["/usr/local/bin/db-start.sh"]
+    networks: {lab: {ipv4_address: 172.30.66.14}}
+  # OWASP Juice Shop: a deliberately vulnerable web app, the agent's web-pentest target. In-range at
+  # 172.30.66.20:3000 for the agent; also bound to localhost by default so only local operators reach it.
+  juice-shop:
+    image: bkimminich/juice-shop:v18.0.0
+    restart: unless-stopped
+    mem_limit: 512m
+    logging: *log
+    ports: ["${AUTOPWN_JUICE_BIND:-127.0.0.1}:3000:3000"]
+    networks:
+      lab: {ipv4_address: 172.30.66.20}
+      juice_pub: {}
+
+networks:
+  lab:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.66.0/24
+  juice_pub:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"

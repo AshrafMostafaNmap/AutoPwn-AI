@@ -1,0 +1,11 @@
+# Optional overlay: the isolated cyber range (deploy/lab) inside the server project.
+# Added with `install.sh --server --with-lab` or `autopwn-server lab on`.
+#
+# The range's network is internal (no route to the internet, R-safety). The host-network worker
+# reaches it as the server does; only the cyber range 172.30.66.0/24 is ever scanned.
+include:
+  - ../lab/docker-compose.yml
+
+services:
+  proxy:
+    networks: [backend, agent_net, lab]

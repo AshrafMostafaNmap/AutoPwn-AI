@@ -1,0 +1,226 @@
+{
+ "statuses": [
+  "pending",
+  "in_progress",
+  "awaiting_approval",
+  "done",
+  "failed",
+  "skipped"
+ ],
+ "phases": [
+  "Recon",
+  "Detect",
+  "Validate",
+  "Report"
+ ],
+ "max_tasks": 12,
+ "mode_for_klass": {
+  "read": "execute",
+  "touch": "execute",
+  "intrusive": "validate",
+  "explore": "execute"
+ },
+ "agent_may_set": [
+  "done",
+  "failed",
+  "skipped"
+ ],
+ "transitions": {
+  "allowed": [
+   [
+    "pending",
+    "in_progress"
+   ],
+   [
+    "pending",
+    "skipped"
+   ],
+   [
+    "in_progress",
+    "awaiting_approval"
+   ],
+   [
+    "in_progress",
+    "done"
+   ],
+   [
+    "in_progress",
+    "failed"
+   ],
+   [
+    "in_progress",
+    "skipped"
+   ],
+   [
+    "awaiting_approval",
+    "in_progress"
+   ],
+   [
+    "awaiting_approval",
+    "skipped"
+   ]
+  ],
+  "refused": [
+   [
+    "pending",
+    "done"
+   ],
+   [
+    "done",
+    "in_progress"
+   ],
+   [
+    "failed",
+    "in_progress"
+   ],
+   [
+    "skipped",
+    "in_progress"
+   ],
+   [
+    "done",
+    "failed"
+   ],
+   [
+    "awaiting_approval",
+    "done"
+   ]
+  ]
+ },
+ "allows": [
+  {
+   "name": "tool and target in the current task",
+   "tool": "nuclei:cve",
+   "targets": [
+    "172.30.66.21"
+   ],
+   "ok": true
+  },
+  {
+   "name": "another tool",
+   "tool": "nmap:all-ports",
+   "targets": [
+    "172.30.66.21"
+   ],
+   "ok": false
+  },
+  {
+   "name": "another profile of the same tool",
+   "tool": "nuclei:fuzz",
+   "targets": [
+    "172.30.66.21"
+   ],
+   "ok": false
+  },
+  {
+   "name": "another target",
+   "tool": "nuclei:cve",
+   "targets": [
+    "172.30.66.22"
+   ],
+   "ok": false
+  },
+  {
+   "name": "one target too many",
+   "tool": "nuclei:cve",
+   "targets": [
+    "172.30.66.21",
+    "172.30.66.22"
+   ],
+   "ok": false
+  },
+  {
+   "name": "no target",
+   "tool": "nuclei:cve",
+   "targets": [],
+   "ok": false
+  },
+  {
+   "name": "calls used up",
+   "tool": "nuclei:cve",
+   "targets": [
+    "172.30.66.21"
+   ],
+   "calls": 3,
+   "ok": false
+  },
+  {
+   "name": "plan not approved",
+   "tool": "nuclei:cve",
+   "targets": [
+    "172.30.66.21"
+   ],
+   "approved": false,
+   "ok": false
+  }
+ ],
+ "done_needs_result": {
+  "read": false,
+  "touch": true,
+  "intrusive": true,
+  "explore": false
+ },
+ "locked_fields": [
+  "title",
+  "why",
+  "klass",
+  "tools",
+  "targets",
+  "max_calls",
+  "done_when"
+ ],
+ "max_calls_cap": {
+  "read": 20,
+  "touch": 20,
+  "intrusive": 20,
+  "explore": 60
+ },
+ "explore": {
+  "note": "host-scoped exploration (G78): free use of its read/touch toolset on one host; stop for approval only at intrusive or a second host. Until the proxy ships (P11) the toolset is read + http_request with a per-call host check.",
+  "task": {
+   "klass": "explore",
+   "tools": [
+    "http_request",
+    "traffic_inventory"
+   ],
+   "targets": [
+    "172.30.66.21"
+   ],
+   "max_calls": 60
+  },
+  "allows": [
+   {
+    "name": "a declared tool on the task host",
+    "tool": "http_request",
+    "targets": [
+     "172.30.66.21"
+    ],
+    "ok": true
+   },
+   {
+    "name": "another declared read tool on the host",
+    "tool": "traffic_inventory",
+    "targets": [
+     "172.30.66.21"
+    ],
+    "ok": true
+   },
+   {
+    "name": "a tool not in the set",
+    "tool": "nuclei:cve",
+    "targets": [
+     "172.30.66.21"
+    ],
+    "ok": false
+   },
+   {
+    "name": "a declared tool on another host",
+    "tool": "http_request",
+    "targets": [
+     "172.30.66.22"
+    ],
+    "ok": false
+   }
+  ]
+ }
+}

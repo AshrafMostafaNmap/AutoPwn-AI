@@ -1,0 +1,20 @@
+{
+  "approve": [
+    {"name": "plain host in scope", "in": ["172.30.66.0/24"], "out": [], "slice": null, "ips": ["172.30.66.10"], "ok": true},
+    {"name": "outside", "in": ["172.30.66.0/24"], "out": [], "slice": null, "ips": ["172.30.67.10"], "ok": false},
+    {"name": "A2 name resolves to an excluded IP", "in": ["web.lab", "172.30.66.0/24"], "out": ["172.30.66.1"], "slice": null, "ips": ["172.30.66.1"], "ok": false},
+    {"name": "A2 one of several IPs is outside", "in": ["172.30.66.0/24"], "out": [], "slice": null, "ips": ["172.30.66.10", "10.0.0.1"], "ok": false},
+    {"name": "A3 slice never widens the lab", "in": ["172.30.66.0/25"], "out": [], "slice": ["172.30.66.0/24"], "ips": ["172.30.66.200"], "ok": false},
+    {"name": "A3 inside the lab, outside the slice", "in": ["172.30.66.0/24"], "out": [], "slice": ["172.30.66.10"], "ips": ["172.30.66.11"], "ok": false},
+    {"name": "A3 inside both", "in": ["172.30.66.0/24"], "out": [], "slice": ["172.30.66.10"], "ips": ["172.30.66.10"], "ok": true},
+    {"name": "empty slice gives nothing", "in": ["172.30.66.0/24"], "out": [], "slice": [], "ips": ["172.30.66.10"], "ok": false},
+    {"name": "empty scope gives nothing", "in": [], "out": [], "slice": null, "ips": ["172.30.66.10"], "ok": false},
+    {"name": "no address", "in": ["172.30.66.0/24"], "out": [], "slice": null, "ips": [], "ok": false},
+    {"name": "whole range", "in": ["172.30.66.0/24"], "out": [], "slice": null, "ips": ["172.30.66.0/24"], "ok": true},
+    {"name": "range over an exclusion", "in": ["172.30.66.0/24"], "out": ["172.30.66.1"], "slice": null, "ips": ["172.30.66.0/24"], "ok": false},
+    {"name": "range covered by two entries", "in": ["172.30.66.0/25", "172.30.66.128/25"], "out": [], "slice": null, "ips": ["172.30.66.0/24"], "ok": true},
+    {"name": "range too large", "in": ["10.0.0.0/8"], "out": [], "slice": null, "ips": ["10.0.0.0/8"], "ok": false}
+  ],
+  "refused_targets": ["-oN/tmp/x", "--script=evil", "", "   ", "10.0.0.1-50", "10.0.0.*", "10.0.0.0/33", "a b", "web.lab;id", "$(id)"],
+  "accepted_targets": ["172.30.66.10", "172.30.66.0/24", "web.lab", "http://web.lab:8080/x", "fd00::/120"]
+}

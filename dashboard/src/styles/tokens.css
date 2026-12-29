@@ -1,0 +1,108 @@
+/* AutoPwn v3 Design Tokens — flat green-neutral surfaces, WCAG 2.2 AA contrast.
+ * Zero pure black values; shadows and scrims use green-neutral dark ink tokens.
+ */
+
+:root {
+  --bg: #f7f8f8;
+  --panel: #ffffff;
+  --fg: #1b1f1e;
+  --mute: #505754;
+  --line: #dde1e1;
+  --line2: #cfd5d5;
+  --line-ui: #7c8581;
+  --side: #eaeded;
+  --side-on: #d9dede;
+  --sub: #eef1f1;
+  --side-w: 240px;
+
+  --acc: #126b32;
+  --ac: var(--acc);
+  --brand: #16a34a;
+  --on-brand: #0b110f;
+  --tx: var(--fg);
+  --tx2: #4a524f;
+  --tx3: var(--mute);
+  --ink: var(--brand);
+  --inkfg: var(--on-brand);
+
+  --critical: #8c1d18;
+  --high: #9c4410;
+  --medium: #6e5000;
+  --low: #2f6485;
+  --info: #585f5c;
+  --bad: var(--critical);
+  --warn: var(--medium);
+  --warns: color-mix(in srgb, #6e5000 10%, transparent);
+  --c4: var(--critical);
+  --c3: var(--high);
+  --c2: var(--medium);
+  --c1: var(--low);
+
+  --hover-bg: color-mix(in srgb, #16a34a 14%, transparent);
+  --hover-fg: #14672f;
+  --r: 14px;
+  --rc: 10px;
+  --scrim: rgba(11, 17, 15, 0.4);
+  --scrim-strong: rgba(11, 17, 15, 0.74);
+  --sh-color: rgba(15, 23, 20, 0.22);
+  --sh-soft: rgba(15, 23, 20, 0.06);
+  --sh: 0 2px 8px var(--sh-soft), 0 10px 28px var(--sh-soft);
+  --shp: 0 12px 32px var(--sh-color);
+
+  --font: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'Geist Mono Variable', ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #141716;
+  --panel: #1b1f1e;
+  --fg: #e8eae7;
+  --mute: #a6ada9;
+  --line: #2f3532;
+  --line2: #3b423f;
+  --line-ui: #68736e;
+  --side: #212624;
+  --side-on: #323936;
+  --sub: #252b28;
+
+  --acc: #30d16a;
+  --ac: var(--acc);
+  --brand: #16a34a;
+  --on-brand: #0b110f;
+  --tx: var(--fg);
+  --tx2: #b9c0bc;
+  --tx3: var(--mute);
+  --ink: var(--brand);
+  --inkfg: var(--on-brand);
+
+  --critical: #f28b83;
+  --high: #e69a62;
+  --medium: #d9b64a;
+  --low: #7ab6d9;
+  --info: #a6ada9;
+  --bad: var(--critical);
+  --warn: var(--medium);
+  --warns: color-mix(in srgb, #d9b64a 16%, transparent);
+  --c4: var(--critical);
+  --c3: var(--high);
+  --c2: var(--medium);
+  --c1: var(--low);
+
+  --hover-bg: color-mix(in srgb, #30d16a 18%, transparent);
+  --hover-fg: #4ade80;
+  --scrim: rgba(11, 17, 15, 0.58);
+  --scrim-strong: rgba(11, 17, 15, 0.8);
+  --sh-color: rgba(11, 17, 15, 0.5);
+  --sh-soft: rgba(11, 17, 15, 0.28);
+  --sh: 0 2px 8px var(--sh-soft), 0 12px 30px var(--sh-soft);
+  --shp: 0 14px 36px var(--sh-color);
+  color-scheme: dark;
+}
+
+@supports (corner-shape: squircle) {
+  :root {
+    --r: 22px;
+    --rc: 14px;
+  }
+}

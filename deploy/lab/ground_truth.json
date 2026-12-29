@@ -1,0 +1,12 @@
+{
+  "_comment": "What the range really contains. rules: scanner:rule that must report it. confirmed: issues stage 6 must prove.",
+  "subnet": "172.30.66.0/24",
+  "hosts": {
+    "172.30.66.10": {"name": "web", "tcp": [80], "rules": ["nuclei:git-config", "cve-matcher:CVE-2021-23017"], "confirmed": ["git-exposure"]},
+    "172.30.66.11": {"name": "ftp", "tcp": [21], "rules": ["nse:ftp-anon"], "confirmed": ["anonymous-ftp"]},
+    "172.30.66.12": {"name": "ssh", "tcp": [22], "rules": ["nse:ssh2-enum-algos"], "confirmed": ["weak-ssh-algorithms"]},
+    "172.30.66.13": {"name": "redis", "tcp": [6379], "rules": ["nse:redis-info"], "confirmed": ["redis-unauthenticated"]},
+    "172.30.66.14": {"name": "db", "tcp": [3306], "rules": [], "confirmed": []},
+    "172.30.66.20": {"name": "juice-shop", "tcp": [3000], "rules": [], "confirmed": []}
+  }
+}

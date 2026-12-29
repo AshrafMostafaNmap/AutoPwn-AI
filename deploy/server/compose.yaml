@@ -1,0 +1,373 @@
+# The AutoPwn team server as one compose project (T2.5 / T14.6, topology from docs/architecture/01-system.md §2).
+#
+#   postgres, redis   data + queue, reachable only inside and on 127.0.0.1 (for the host-net worker)
+#   api               FastAPI + the dashboard, HTTPS :8443. No LLM, no scanner, no internet.
+#   beat              the once-a-minute loop. No internet.
+#   agent             the agent turns + MCP HTTPS :8444; the only process that calls a model provider (egress).
+#                     Explicitly NOT attached to agent_net or lab.
+#   worker            the pipeline + the agents' CLI tools; the only one that runs nmap/nuclei
+#                     (host network + NET_RAW so scans see the isolated cyber range as the server does).
+#
+# Optional profiles:
+#   default (core)    postgres + redis + api + beat + agent + worker (8 GB default ceilings; installer applies 4 GB overrides when < 5.5 GB RAM)
+#   agent-web         proxy + browser + browser-worker (Tier B/C; tuned for 8 GB hosts)
+#   lab               isolated 172.30.66.0/24 cyber range via compose.lab.yaml (--with-lab)
+#   proxy-egress      optional overlay via compose.proxy-egress.yaml (--with-proxy-egress, ADR G98)
+#   openvas           external Greenbone Community stack via deploy/openvas/greenbone.yml (AUTOPWN_GMP_SOCKET)
+name: autopwn
+
+x-app: &app
+  image: ${AUTOPWN_IMAGE:-autopwn-server:latest}
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  pids_limit: 256
+  logging: &log
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+  depends_on:
+    postgres: {condition: service_healthy}
+    redis: {condition: service_healthy}
+
+services:
+  postgres:
+    image: postgres:16.16-alpine
+    restart: unless-stopped
+    logging: *log
+    mem_limit: ${AUTOPWN_MEM_POSTGRES:-512m}
+    mem_reservation: 128m
+    pids_limit: 256
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      POSTGRES_USER: autopwn
+      POSTGRES_DB: autopwn
+      POSTGRES_PASSWORD: ${AUTOPWN_PG_PASSWORD:?run the installer}
+      AUTOPWN_PG_WORKER_PASSWORD: ${AUTOPWN_PG_WORKER_PASSWORD:-}
+      AUTOPWN_PG_BEAT_PASSWORD: ${AUTOPWN_PG_BEAT_PASSWORD:-}
+      AUTOPWN_PG_AGENT_PASSWORD: ${AUTOPWN_PG_AGENT_PASSWORD:-}
+      AUTOPWN_PG_PROXY_PASSWORD: ${AUTOPWN_PG_PROXY_PASSWORD:-}
+      AUTOPWN_PG_BROWSER_PASSWORD: ${AUTOPWN_PG_BROWSER_PASSWORD:-}
+    volumes:
+      - autopwn_pg:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - 127.0.0.1:${AUTOPWN_PG_PORT:-5433}:5432     # the host-network worker reaches it here
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U autopwn -d autopwn"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  redis:
+    image: redis:7.4.11-alpine
+    user: "999:1000"
+    restart: unless-stopped
+    logging: *log
+    mem_limit: ${AUTOPWN_MEM_REDIS:-256m}
+    mem_reservation: 32m
+    pids_limit: 128
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    command: ["redis-server", "--requirepass", "${AUTOPWN_REDIS_PASSWORD:?run the installer}", "--appendonly", "yes", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - autopwn_redis:/data
+    ports:
+      - 127.0.0.1:${AUTOPWN_REDIS_PORT:-6380}:6379
+    networks: [backend]
+    environment:
+      REDISCLI_AUTH: ${AUTOPWN_REDIS_PASSWORD:?run the installer}
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  api:
+    <<: *app
+    build:
+      context: ../..
+      dockerfile: deploy/server/Dockerfile
+      target: runtime
+      args:
+        HTTP_PROXY: ${HTTP_PROXY:-}
+        HTTPS_PROXY: ${HTTPS_PROXY:-}
+        NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1}
+        DEBIAN_MIRROR: ${DEBIAN_MIRROR:-}
+    command: ["serve"]
+    mem_limit: ${AUTOPWN_MEM_API:-512m}
+    mem_reservation: 128m
+    environment:
+      MALLOC_ARENA_MAX: "2"
+      AUTOPWN_DATABASE_URL: postgresql+psycopg://autopwn:${AUTOPWN_PG_PASSWORD:?run the installer}@postgres:5432/autopwn
+      AUTOPWN_REDIS_URL: redis://:${AUTOPWN_REDIS_PASSWORD:?run the installer}@redis:6379/0
+      AUTOPWN_SECRET: ${AUTOPWN_SECRET:?run the installer}
+      AUTOPWN_VAULT_KEY: ${AUTOPWN_VAULT_KEY:-}
+      AUTOPWN_COOKIE_SECURE: ${AUTOPWN_COOKIE_SECURE:-1}
+      AUTOPWN_PORT: "8443"
+      AUTOPWN_ADMIN_PASSWORD: ${AUTOPWN_ADMIN_PASSWORD:-}
+      AUTOPWN_TLS_CERT: ${AUTOPWN_TLS_CERT:-}
+      AUTOPWN_TLS_KEY: ${AUTOPWN_TLS_KEY:-}
+      AUTOPWN_TLS_SANS: ${AUTOPWN_TLS_SANS:-}
+      AUTOPWN_LLM_DIR: /data/llm
+      AUTOPWN_VAULTS_DIR: /data/vaults
+      AUTOPWN_EVIDENCE_DIR: /data/evidence
+      AUTOPWN_TLS_DIR: /data/tls
+    volumes:
+      - autopwn_llm:/data/llm
+      - autopwn_vaults:/data/vaults
+      - autopwn_evidence:/data/evidence
+      - autopwn_tls:/data/tls
+      - autopwn_skills:/data/skills
+    ports:
+      - ${AUTOPWN_BIND:-0.0.0.0}:${AUTOPWN_PORT:-8443}:8443
+    networks: [backend]            # no internet: the API never reaches a provider or the LAN
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsk https://127.0.0.1:8443/api/health >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      start_period: 40s
+      retries: 12
+
+  beat:
+    <<: *app
+    command: ["beat"]
+    mem_limit: ${AUTOPWN_MEM_BEAT:-256m}
+    mem_reservation: 64m
+    environment:
+      MALLOC_ARENA_MAX: "2"
+      AUTOPWN_DATABASE_URL: postgresql+psycopg://autopwn_beat:${AUTOPWN_PG_BEAT_PASSWORD:-${AUTOPWN_PG_PASSWORD:?run the installer}}@postgres:5432/autopwn
+      AUTOPWN_REDIS_URL: redis://:${AUTOPWN_REDIS_PASSWORD:?run the installer}@redis:6379/0
+      AUTOPWN_SECRET: ${AUTOPWN_SECRET:?run the installer}
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import os, time, redis; r=redis.from_url(os.environ['AUTOPWN_REDIS_URL']); v=r.hget('autopwn:alive','beat'); assert v is not None and (time.time()-float(v)) < 180\""]
+      interval: 30s
+      timeout: 5s
+      start_period: 90s
+      retries: 5
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      api: {condition: service_healthy}     # the api applies the migrations first
+
+  agent:
+    <<: *app
+    command: ["agent"]
+    mem_limit: ${AUTOPWN_MEM_AGENT:-1280m}
+    mem_reservation: 256m
+    environment:
+      MALLOC_ARENA_MAX: "2"
+      AUTOPWN_DATABASE_URL: postgresql+psycopg://autopwn_agent:${AUTOPWN_PG_AGENT_PASSWORD:-${AUTOPWN_PG_PASSWORD:?run the installer}}@postgres:5432/autopwn
+      AUTOPWN_REDIS_URL: redis://:${AUTOPWN_REDIS_PASSWORD:?run the installer}@redis:6379/0
+      AUTOPWN_SECRET: ${AUTOPWN_SECRET:?run the installer}
+      AUTOPWN_VAULT_KEY: ${AUTOPWN_VAULT_KEY:-}
+      AUTOPWN_COOKIE_SECURE: ${AUTOPWN_COOKIE_SECURE:-1}
+      AUTOPWN_MCP_PORT: "8444"
+      AUTOPWN_MCP_ENABLED: ${AUTOPWN_MCP_ENABLED:-1}
+      AUTOPWN_MCP_ALLOWED_HOSTS: ${AUTOPWN_MCP_ALLOWED_HOSTS:-}
+      AUTOPWN_TLS_CERT: ${AUTOPWN_TLS_CERT:-}
+      AUTOPWN_TLS_KEY: ${AUTOPWN_TLS_KEY:-}
+      AUTOPWN_TLS_SANS: ${AUTOPWN_TLS_SANS:-}
+      AUTOPWN_LLM_DIR: /data/llm
+      AUTOPWN_VAULTS_DIR: /data/vaults
+      AUTOPWN_EVIDENCE_DIR: /data/evidence
+      AUTOPWN_TLS_DIR: /data/tls
+      HTTP_PROXY: ${HTTP_PROXY:-}
+      HTTPS_PROXY: ${HTTPS_PROXY:-}
+      NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1,postgres,redis,api,proxy,browser}
+    volumes:
+      - autopwn_llm:/data/llm:ro
+      - autopwn_vaults:/data/vaults
+      - autopwn_evidence:/data/evidence
+      - autopwn_tls:/data/tls:ro
+      - autopwn_skills:/data/skills:ro
+    ports:
+      - ${AUTOPWN_BIND:-0.0.0.0}:${AUTOPWN_MCP_PORT:-8444}:8444
+    networks:
+      egress:
+        gw_priority: 100                    # default route goes via egress (LLM providers), not no-NAT backend
+      backend:
+        gw_priority: 0                      # isolated from agent_net and lab (N3)
+    healthcheck:
+      test: ["CMD-SHELL", "[ \"${AUTOPWN_MCP_ENABLED:-1}\" = \"0\" ] || curl -fsk https://127.0.0.1:8444/healthz >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 12
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      api: {condition: service_healthy}
+
+  worker:
+    <<: *app
+    image: ${AUTOPWN_WORKER_IMAGE:-autopwn-worker:latest}
+    build:
+      context: ../..
+      dockerfile: deploy/server/Dockerfile
+      target: worker
+      args:
+        HTTP_PROXY: ${HTTP_PROXY:-}
+        HTTPS_PROXY: ${HTTPS_PROXY:-}
+        NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1}
+        DEBIAN_MIRROR: ${DEBIAN_MIRROR:-}
+    user: "0:0"                    # ONLY worker starts as 0:0 so setpriv drops to 10001:10001 with ambient caps and strips SET* from bounding set
+    entrypoint: ["setpriv", "--reuid=10001", "--regid=10001", "--clear-groups", "--inh-caps=+net_raw,+net_admin", "--ambient-caps=+net_raw,+net_admin", "--bounding-set=-all,+net_raw,+net_admin", "--", "autopwn"]
+    command: ["worker"]
+    mem_limit: ${AUTOPWN_MEM_WORKER:-768m}
+    mem_reservation: 192m
+    pids_limit: 512
+    network_mode: host             # scans see the range as the server does; reaches db/redis on 127.0.0.1
+    cap_add: [NET_RAW, NET_ADMIN, SETUID, SETGID, SETPCAP]  # SET* only for initial setpriv drop; stripped from CapBnd immediately
+    environment:
+      HOME: /data
+      XDG_CONFIG_HOME: /data/.config
+      MALLOC_ARENA_MAX: "2"
+      GOMEMLIMIT: ${AUTOPWN_NUCLEI_GOMEMLIMIT:-1200MiB}
+      GOGC: ${AUTOPWN_GOGC:-50}
+      AUTOPWN_DATABASE_URL: postgresql+psycopg://autopwn_worker:${AUTOPWN_PG_WORKER_PASSWORD:-${AUTOPWN_PG_PASSWORD:?run the installer}}@127.0.0.1:${AUTOPWN_PG_PORT:-5433}/autopwn
+      AUTOPWN_REDIS_URL: redis://:${AUTOPWN_REDIS_PASSWORD:?run the installer}@127.0.0.1:${AUTOPWN_REDIS_PORT:-6380}/0
+      AUTOPWN_SECRET: ${AUTOPWN_SECRET:?run the installer}
+      AUTOPWN_VAULT_KEY: ${AUTOPWN_VAULT_KEY:-}
+      AUTOPWN_NMAP_PRIVILEGED: "1"
+      AUTOPWN_PROXY_URL: ${AUTOPWN_PROXY_URL:-}
+      AUTOPWN_GMP_SOCKET: ${AUTOPWN_GMP_SOCKET:-}
+      AUTOPWN_VAULTS_DIR: /data/vaults
+      AUTOPWN_EVIDENCE_DIR: /data/evidence
+      AUTOPWN_PROXY_CONF_DIR: /data/proxy
+    volumes:
+      - autopwn_vaults:/data/vaults
+      - autopwn_evidence:/data/evidence
+      - autopwn_proxy:/data/proxy:ro
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import os, redis; r=redis.from_url(os.environ['AUTOPWN_REDIS_URL']); r.ping()\""]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      api: {condition: service_healthy}
+
+  proxy:
+    <<: *app
+    profiles: [agent-web]
+    command: ["proxy"]
+    mem_limit: ${AUTOPWN_MEM_PROXY:-512m}
+    mem_reservation: 96m
+    environment:
+      MALLOC_ARENA_MAX: "2"
+      AUTOPWN_DATABASE_URL: postgresql+psycopg://autopwn_proxy:${AUTOPWN_PG_PROXY_PASSWORD:-${AUTOPWN_PG_PASSWORD:?run the installer}}@postgres:5432/autopwn
+      AUTOPWN_REDIS_URL: redis://:${AUTOPWN_REDIS_PASSWORD:?run the installer}@redis:6379/0
+      AUTOPWN_SECRET: ${AUTOPWN_SECRET:?run the installer}
+      AUTOPWN_VAULT_KEY: ${AUTOPWN_VAULT_KEY:-}
+      AUTOPWN_PROXY_PORT: "8080"
+      AUTOPWN_VAULTS_DIR: /data/vaults
+      AUTOPWN_EVIDENCE_DIR: /data/evidence
+      AUTOPWN_PROXY_CONF_DIR: /data/proxy
+    volumes:
+      - autopwn_vaults:/data/vaults
+      - autopwn_evidence:/data/evidence
+      - autopwn_proxy:/data/proxy
+    ports:
+      - 127.0.0.1:${AUTOPWN_PROXY_PORT:-8080}:8080  # host-network worker reaches proxy here; browser uses proxy:8080
+    networks: [backend, agent_net]                  # no internet by default (01 §2); compose.lab.yaml adds `lab`; compose.proxy-egress.yaml adds `egress` (ADR G98)
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; s=socket.create_connection(('127.0.0.1', 8080), 2); s.close()"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 12
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      api: {condition: service_healthy}
+
+  browser:
+    image: ${AUTOPWN_BROWSER_IMAGE:-autopwn-browser:v1.66.0}
+    build:
+      context: ../..
+      dockerfile: deploy/server/Dockerfile.browser
+    profiles: [agent-web]
+    restart: unless-stopped
+    init: true                                      # reap [chrome-headless] <defunct> zombies
+    logging: *log
+    cap_drop: [ALL]
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${AUTOPWN_MEM_BROWSER:-2048m}
+    mem_reservation: 256m
+    shm_size: ${AUTOPWN_BROWSER_SHM:-1gb}           # Chromium shared memory (04 §7)
+    networks: [agent_net]                           # internal only: zero DB/Redis, zero internet, proxy-only egress (T12.1)
+    healthcheck:
+      test: ["CMD", "node", "-e", "const s=require('net').connect(3000,'127.0.0.1',()=>{s.end();process.exit(0)});s.on('error',()=>process.exit(1));setTimeout(()=>process.exit(1),2000)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 12
+
+  browser-worker:
+    <<: *app
+    profiles: [agent-web]
+    command: ["browser-worker"]
+    mem_limit: ${AUTOPWN_MEM_BROWSER_WORKER:-512m}
+    mem_reservation: 128m
+    environment:
+      MALLOC_ARENA_MAX: "2"
+      AUTOPWN_DATABASE_URL: postgresql+psycopg://autopwn_browser:${AUTOPWN_PG_BROWSER_PASSWORD:-${AUTOPWN_PG_PASSWORD:?run the installer}}@postgres:5432/autopwn
+      AUTOPWN_REDIS_URL: redis://:${AUTOPWN_REDIS_PASSWORD:?run the installer}@redis:6379/0
+      AUTOPWN_SECRET: ${AUTOPWN_SECRET:?run the installer}
+      AUTOPWN_VAULT_KEY: ${AUTOPWN_VAULT_KEY:-}
+      AUTOPWN_BROWSER_WS_URL: ws://browser:3000
+      AUTOPWN_PROXY_URL: http://proxy:8080
+      AUTOPWN_BROWSER_MAX_CONCURRENT: ${AUTOPWN_BROWSER_MAX_CONCURRENT:-2}
+      AUTOPWN_VAULTS_DIR: /data/vaults
+      AUTOPWN_EVIDENCE_DIR: /data/evidence
+      AUTOPWN_PROXY_CONF_DIR: /data/proxy
+    volumes:
+      - autopwn_vaults:/data/vaults
+      - autopwn_evidence:/data/evidence
+      - autopwn_proxy:/data/proxy:ro
+    networks: [backend, agent_net]                  # no internet, no direct lab route (N3)
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import os, redis; r=redis.from_url(os.environ['AUTOPWN_REDIS_URL']); r.ping()\""]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      api: {condition: service_healthy}
+      proxy: {condition: service_healthy}
+      browser: {condition: service_healthy}
+
+networks:
+  backend:
+    # Not `internal: true` (Docker 29 skips host `ports:` on internal networks), but IP masquerade
+    # is disabled so api/beat/postgres/redis/proxy have no outbound NAT route to the internet.
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+  egress:                        # the agent's only way to the internet (model providers)
+    driver: bridge
+  agent_net:
+    internal: true               # the proxy/browser path (levels B/C); no internet except via the proxy
+
+volumes:
+  autopwn_llm:
+  autopwn_vaults:
+  autopwn_evidence:
+  autopwn_tls:
+  autopwn_proxy:
+  autopwn_skills:
+  autopwn_pg:
+  autopwn_redis:

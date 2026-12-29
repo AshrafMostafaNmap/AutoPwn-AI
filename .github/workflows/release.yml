@@ -1,0 +1,238 @@
+# Builds and publishes native multi-arch (linux/amd64 + linux/arm64) GHCR container images
+# and GitHub Release installer artifacts. All actions are pinned to verified 40-char commit SHAs.
+name: Release & Multi-Arch Container Images
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Optional version tag to publish (e.g. v3.0.0); defaults to git ref name"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  packages: write
+  attestations: write
+  id-token: write
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  images:
+    name: Build ${{ matrix.component }} (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - component: server
+            dockerfile: deploy/server/Dockerfile
+            target: runtime
+            arch: amd64
+            platform: linux/amd64
+            runner: ubuntu-latest
+          - component: server
+            dockerfile: deploy/server/Dockerfile
+            target: runtime
+            arch: arm64
+            platform: linux/arm64
+            runner: ubuntu-24.04-arm
+          - component: worker
+            dockerfile: deploy/server/Dockerfile
+            target: worker
+            arch: amd64
+            platform: linux/amd64
+            runner: ubuntu-latest
+          - component: worker
+            dockerfile: deploy/server/Dockerfile
+            target: worker
+            arch: arm64
+            platform: linux/arm64
+            runner: ubuntu-24.04-arm
+          - component: browser
+            dockerfile: deploy/server/Dockerfile.browser
+            target: ""
+            arch: amd64
+            platform: linux/amd64
+            runner: ubuntu-latest
+          - component: browser
+            dockerfile: deploy/server/Dockerfile.browser
+            target: ""
+            arch: arm64
+            platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Resolve image metadata
+        id: meta
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          repo_lc="$(printf '%s' "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
+          image="${REGISTRY}/${repo_lc}-${{ matrix.component }}"
+          ver="${INPUT_TAG:-$REF_NAME}"
+          echo "image=${image}" >> "$GITHUB_OUTPUT"
+          echo "version=${ver}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push by digest
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          target: ${{ matrix.target }}
+          platforms: ${{ matrix.platform }}
+          outputs: type=image,name=${{ steps.meta.outputs.image }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=${{ matrix.component }}-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.component }}-${{ matrix.arch }}
+          labels: |
+            org.opencontainers.image.title=AutoPwn-AI (${{ matrix.component }})
+            org.opencontainers.image.description=Automated continuous penetration-testing platform with chat-first AI agent
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+            org.opencontainers.image.licenses=MIT
+
+      - name: Export image digest
+        run: |
+          mkdir -p /tmp/digests
+          printf '%s\n' "${{ steps.build.outputs.digest }}" > "/tmp/digests/${{ matrix.component }}-${{ matrix.arch }}.digest"
+
+      - name: Upload digest artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digests-${{ matrix.component }}-${{ matrix.arch }}
+          path: /tmp/digests/*.digest
+          if-no-files-found: error
+          retention-days: 1
+
+  merge:
+    name: Publish multi-arch manifest (${{ matrix.component }})
+    needs: [images]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [server, worker, browser]
+    steps:
+      - name: Download architecture digests
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: digests-${{ matrix.component }}-*
+          path: /tmp/digests
+          merge-multiple: true
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create and push multi-arch manifest list
+        id: merge
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          repo_lc="$(printf '%s' "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
+          image="${REGISTRY}/${repo_lc}-${{ matrix.component }}"
+          ver="${INPUT_TAG:-$REF_NAME}"
+          tags=("${image}:latest")
+          if [[ "$ver" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-.][A-Za-z0-9.]+)?$ ]]; then
+            tags=("${image}:${ver}" "${image}:latest")
+          elif [[ -n "$ver" && "$ver" != "main" ]]; then
+            tags=("${image}:${ver}")
+          fi
+
+          refs=()
+          for f in /tmp/digests/*.digest; do
+            d="$(tr -d '[:space:]' < "$f")"
+            [ -n "$d" ] && refs+=("${image}@${d}")
+          done
+          [ "${#refs[@]}" -ge 2 ] || { echo "expected 2 arch digests, got ${#refs[@]}" >&2; exit 1; }
+
+          tag_args=()
+          for t in "${tags[@]}"; do
+            tag_args+=(-t "$t")
+          done
+          docker buildx imagetools create "${tag_args[@]}" "${refs[@]}"
+          digest="$(docker buildx imagetools inspect "${tags[0]}" --format '{{json .Manifest.Digest}}' | tr -d '"')"
+          echo "image=${image}" >> "$GITHUB_OUTPUT"
+          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
+
+      - name: Attest multi-arch provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.merge.outputs.image }}
+          subject-digest: ${{ steps.merge.outputs.digest }}
+          push-to-registry: true
+
+  github-release:
+    name: Publish GitHub Release artifacts
+    needs: [merge]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Package installer checksums & release notes
+        run: |
+          mkdir -p release-assets
+          cp install.sh release-assets/install.sh
+          cp deploy/server/install.sh release-assets/server-install.sh
+          (cd release-assets && sha256sum install.sh server-install.sh > SHA256SUMS)
+          repo_lc="$(printf '%s' "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
+          cat > release-assets/NOTES.md <<EOF
+          ### One-Command Quick Start
+
+          \`\`\`bash
+          curl -fsSL https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_REF_NAME}/install.sh | bash
+          \`\`\`
+
+          - **Universities / Classroom Cyber Range:**
+            \`curl -fsSL https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_REF_NAME}/install.sh | bash -s -- --profile university --seed-lab --autostart --open-firewall --non-interactive\`
+          - **Small Security Teams:**
+            \`curl -fsSL https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_REF_NAME}/install.sh | bash -s -- --profile team --autostart --open-firewall --non-interactive\`
+
+          ### Pre-Built Multi-Arch Container Images (\`linux/amd64\` & \`linux/arm64\`)
+          - \`ghcr.io/${repo_lc}-server:${GITHUB_REF_NAME}\`
+          - \`ghcr.io/${repo_lc}-worker:${GITHUB_REF_NAME}\`
+          - \`ghcr.io/${repo_lc}-browser:${GITHUB_REF_NAME}\`
+          EOF
+          sed -i 's/^          //' release-assets/NOTES.md
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            release-assets/install.sh \
+            release-assets/server-install.sh \
+            release-assets/SHA256SUMS \
+            --title "AutoPwn-AI ${GITHUB_REF_NAME}" \
+            --generate-notes \
+            --notes-file release-assets/NOTES.md

@@ -1,0 +1,28 @@
+{
+  "autopwn-guards": {
+    "PreToolUse": [
+      {
+        "matcher": "read_file|edit_file|write_file|run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node hooks/pre_tool_guard.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "edit_file|write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node hooks/post_tool_ruff.mjs",
+            "timeout": 12
+          }
+        ]
+      }
+    ]
+  }
+}

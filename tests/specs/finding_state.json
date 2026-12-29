@@ -1,0 +1,34 @@
+{
+  "states": ["detected", "validated", "false_positive", "risk_accepted", "fixed", "not_observed"],
+  "allowed": [
+    {"from": "detected", "event": "validated", "to": "validated"},
+    {"from": "detected", "event": "mark_false_positive", "to": "false_positive", "reason": true},
+    {"from": "detected", "event": "accept_risk", "to": "risk_accepted", "reason": true, "until": true},
+    {"from": "validated", "event": "sign_off", "to": "fixed"},
+    {"from": "not_observed", "event": "sign_off", "to": "fixed"},
+    {"from": "detected", "event": "not_observed", "to": "not_observed"},
+    {"from": "validated", "event": "not_observed", "to": "not_observed"},
+    {"from": "not_observed", "event": "observed", "to": "detected"},
+    {"from": "fixed", "event": "observed", "to": "detected", "regression": true},
+    {"from": "risk_accepted", "event": "acceptance_expired", "to": "detected"}
+  ],
+  "unchanged": [
+    {"from": "detected", "event": "observed"},
+    {"from": "validated", "event": "observed", "why": "D1: seeing it again never lowers the state"},
+    {"from": "false_positive", "event": "observed", "why": "D1: a person's decision is not reopened by a scan"},
+    {"from": "risk_accepted", "event": "observed"},
+    {"from": "false_positive", "event": "not_observed"},
+    {"from": "risk_accepted", "event": "not_observed"},
+    {"from": "fixed", "event": "not_observed"},
+    {"from": "not_observed", "event": "not_observed"},
+    {"from": "validated", "event": "validated"}
+  ],
+  "refused": [
+    {"from": "detected", "event": "sign_off", "why": "only a validated finding is signed off"},
+    {"from": "validated", "event": "mark_false_positive"},
+    {"from": "validated", "event": "accept_risk"},
+    {"from": "fixed", "event": "accept_risk"},
+    {"from": "false_positive", "event": "validated"},
+    {"from": "detected", "event": "acceptance_expired"}
+  ]
+}
