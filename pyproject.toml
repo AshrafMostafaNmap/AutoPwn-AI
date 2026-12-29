@@ -10,7 +10,7 @@ dependencies = [
     "argon2-cffi>=25.1.0",             # password hashing (argon2id)
     "celery>=5.7.0",
     "cryptography>=50.0.2,<=50.0.2",  # TLS certificate, secrets vault (mitmproxy 12.x requires <=50.0.2)
-    "fastapi>=0.110",
+    "fastapi>=0.168.5",
     "httpx>=0.27",
     "jsonschema>=4.18",               # tool arguments
     "litellm>=1.115.1,<2.0",          # agent only, imported lazily
