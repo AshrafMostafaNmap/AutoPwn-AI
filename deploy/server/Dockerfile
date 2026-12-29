@@ -7,7 +7,7 @@
 # Build context is the repository root (see compose.yaml `build.context: ../..`).
 
 # ---- stage 1: build the dashboard ----
-FROM node:22-bookworm-slim AS web
+FROM node:26-bookworm-slim AS web
 WORKDIR /dashboard
 COPY dashboard/package.json dashboard/package-lock.json ./
 RUN npm ci
