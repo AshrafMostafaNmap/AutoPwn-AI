@@ -1,8 +1,8 @@
 # Isolated Playwright browser server (T12.1, Tier C).
 # Installs the pinned Playwright CLI at build time so the runtime container starts offline
 # inside `agent_net` (`internal: true`) with zero internet access and proxy-only egress.
-FROM mcr.microsoft.com/playwright:v1.66.0-noble
-RUN npm install -g playwright@1.66.0 && npm cache clean --force
+FROM mcr.microsoft.com/playwright:v1.66.1-noble
+RUN npm install -g playwright@1.66.1 && npm cache clean --force
 USER pwuser
 EXPOSE 3000
 CMD ["playwright", "run-server", "--port", "3000", "--host", "0.0.0.0"]

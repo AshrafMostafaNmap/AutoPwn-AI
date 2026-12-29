@@ -49,7 +49,7 @@ if [ "$NO_IMAGES" = 0 ]; then
   CANDIDATES=(
     "${AUTOPWN_IMAGE:-autopwn-server:latest}"
     "${AUTOPWN_WORKER_IMAGE:-autopwn-worker:latest}"
-    "${AUTOPWN_BROWSER_IMAGE:-autopwn-browser:v1.66.0}"
+    "${AUTOPWN_BROWSER_IMAGE:-autopwn-browser:v1.66.1}"
     "postgres:16.16-alpine"
     "redis:7.4.11-alpine"
     "autopwn-lab:v1"

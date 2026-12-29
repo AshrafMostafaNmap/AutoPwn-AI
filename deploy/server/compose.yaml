@@ -291,7 +291,7 @@ services:
       api: {condition: service_healthy}
 
   browser:
-    image: ${AUTOPWN_BROWSER_IMAGE:-autopwn-browser:v1.66.0}
+    image: ${AUTOPWN_BROWSER_IMAGE:-autopwn-browser:v1.66.1}
     build:
       context: ../..
       dockerfile: deploy/server/Dockerfile.browser

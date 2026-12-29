@@ -109,6 +109,18 @@ def test_browser_dockerfile_runs_as_non_root_pwuser():
     assert "USER pwuser" in text
 
 
+def test_playwright_server_and_client_versions_match():
+    project = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))["project"]
+    deps = project["optional-dependencies"]["browser"]
+    version = next(dep.removeprefix("playwright==") for dep in deps if dep.startswith("playwright=="))
+    browser = (DEPLOY_SERVER / "Dockerfile.browser").read_text(encoding="utf-8")
+    assert f"FROM mcr.microsoft.com/playwright:v{version}-noble" in browser.splitlines()
+    assert f"playwright@{version}" in browser.split()
+    default = f"${{AUTOPWN_BROWSER_IMAGE:-autopwn-browser:v{version}}}"
+    assert _load_compose()["services"]["browser"]["image"] == default
+    assert default in (ROOT / "tools" / "pack_release.sh").read_text(encoding="utf-8")
+
+
 def test_compose_hardening_and_log_rotation():
     text = (DEPLOY_SERVER / "compose.yaml").read_text(encoding="utf-8")
     assert "cap_add: [NET_RAW, NET_ADMIN, SETUID, SETGID, SETPCAP]" in text
@@ -214,7 +226,7 @@ def test_ci_runs_dashboard_alembic_and_matches_pg16():
     assert "upgrade head" in text
     assert "downgrade -1" in text
     assert "pip-audit" in text
-    assert "npm audit --omit=dev --audit-level=high" in text
+    assert "npm audit --audit-level=high" in text
     assert "radon" in text
     assert "vulture" in text
     assert "bash -n" in text and "install.sh" in text

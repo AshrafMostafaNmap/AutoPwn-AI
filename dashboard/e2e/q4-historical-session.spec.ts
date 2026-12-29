@@ -9,6 +9,9 @@ test.describe("Q4 Historical Read-Only Session", () => {
   test("removed student opens Historical archives and views read-only transcript with no WS loop", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (err) => errors.push(err.message));
+    page.on("response", (response) => {
+      if (response.status() >= 500) errors.push(`${response.status()} ${new URL(response.url()).pathname}`);
+    });
 
     const { wsUrls } = await mockAuthedApp(page, {
       me: { id: "u-stu", username: "ana", display_name: "Ana Student", role: "student", must_change: false },
@@ -81,7 +84,9 @@ test.describe("Q4 Historical Read-Only Session", () => {
       });
     });
 
-    await page.route("**/api/agent/sessions/hist-1/tool-runs", (route) =>
+    await page.route("**/api/skills", (route) => route.fulfill({ json: [] }));
+    await page.route("**/api/agent/tools", (route) => route.fulfill({ json: [] }));
+    await page.route(/\/api\/agent\/sessions\/hist-1\/tool-runs(?:\?.*)?$/, (route) =>
       route.fulfill({
         status: 200,
         contentType: "application/json",
