@@ -39,7 +39,7 @@ Repository = "https://github.com/AshrafMostafaNmap/AutoPwn-AI"
 Issues = "https://github.com/AshrafMostafaNmap/AutoPwn-AI/issues"
 
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.dynamic]
