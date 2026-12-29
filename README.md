@@ -64,22 +64,32 @@ The dashboard asks the API for lab data. Services check access and apply lab rul
 
 <table>
   <tr>
-    <th>Dashboard</th>
-    <th>Backend</th>
-    <th>Data</th>
-    <th>Delivery</th>
+    <td align="center" width="400">
+      <strong>Dashboard</strong><br><br>
+      <img src="https://skillicons.dev/icons?i=react,ts,vite" width="108" alt="React, TypeScript, Vite"><br>
+      <sub>React, TypeScript, Vite</sub><br><br>
+      <img src="https://img.shields.io/badge/Tests-Vitest-126b32?labelColor=252b28" alt="Vitest">
+    </td>
+    <td align="center" width="400">
+      <strong>Backend</strong><br><br>
+      <img src="https://skillicons.dev/icons?i=py,fastapi" width="86" alt="Python, FastAPI"><br>
+      <sub>Python, FastAPI</sub><br><br>
+      <img src="https://img.shields.io/badge/Jobs-Celery-126b32?labelColor=252b28" alt="Celery">
+    </td>
   </tr>
   <tr>
-    <td align="center"><img src="https://skillicons.dev/icons?i=react,ts,vite" width="132" alt="React, TypeScript, Vite"></td>
-    <td align="center"><img src="https://skillicons.dev/icons?i=py,fastapi" width="86" alt="Python, FastAPI"></td>
-    <td align="center"><img src="https://skillicons.dev/icons?i=postgres,redis" width="86" alt="PostgreSQL, Redis"></td>
-    <td align="center"><img src="https://skillicons.dev/icons?i=docker,githubactions" width="86" alt="Docker, GitHub Actions"></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="https://img.shields.io/badge/Tests-Vitest-126b32?labelColor=252b28" alt="Vitest"></td>
-    <td align="center"><img src="https://img.shields.io/badge/Jobs-Celery-126b32?labelColor=252b28" alt="Celery"></td>
-    <td align="center"><img src="https://img.shields.io/badge/ORM-SQLAlchemy-126b32?labelColor=252b28" alt="SQLAlchemy"></td>
-    <td align="center"><img src="https://img.shields.io/badge/Images-GHCR-126b32?labelColor=252b28" alt="GitHub Container Registry"></td>
+    <td align="center" width="400">
+      <strong>Data</strong><br><br>
+      <img src="https://skillicons.dev/icons?i=postgres,redis" width="86" alt="PostgreSQL, Redis"><br>
+      <sub>PostgreSQL, Redis</sub><br><br>
+      <img src="https://img.shields.io/badge/ORM-SQLAlchemy-126b32?labelColor=252b28" alt="SQLAlchemy">
+    </td>
+    <td align="center" width="400">
+      <strong>Delivery</strong><br><br>
+      <img src="https://skillicons.dev/icons?i=docker,githubactions" width="86" alt="Docker, GitHub Actions"><br>
+      <sub>Docker, GitHub Actions</sub><br><br>
+      <img src="https://img.shields.io/badge/Images-GHCR-126b32?labelColor=252b28" alt="GitHub Container Registry">
+    </td>
   </tr>
 </table>
 
