@@ -4,8 +4,9 @@ from __future__ import annotations
 import json
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import event
 
+from autopwn.db.tables import AuditEvent
 from autopwn.services import audit, labs
 from autopwn.services.errors import Forbidden, NotFound
 
@@ -32,9 +33,19 @@ def test_each_lab_has_its_own_trail(trail):
 
 def test_verify_says_where_it_was_changed(trail):
     assert audit.verify(trail.core, trail.actor("vic")) == audit.Verified(True, None, 6)
-    with trail.core.db.session() as s:
-        s.execute(text("UPDATE audit_events SET actor = 'nobody' WHERE seq = 4"))
-    assert audit.verify(trail.core, trail.actor("root")) == audit.Verified(False, 4, 6)
+    root = trail.actor("root")
+
+    # Simulate a corrupt read while keeping the stored trail append-only.
+    def change_actor(entry, context):
+        if entry.seq == 4:
+            entry.actor = "nobody"
+
+    event.listen(AuditEvent, "load", change_actor)
+    try:
+        assert audit.verify(trail.core, root) == audit.Verified(False, 4, 6)
+    finally:
+        event.remove(AuditEvent, "load", change_actor)
+    assert audit.verify(trail.core, root) == audit.Verified(True, None, 6)
     with pytest.raises(Forbidden):
         audit.verify(trail.core, trail.actor("ana"))
 

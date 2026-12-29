@@ -1,87 +1,117 @@
-<picture><source media="(prefers-color-scheme: dark)" srcset="design/logo/lockup-dark.svg"><img src="design/logo/lockup.svg" alt="AutoPwn-AI" width="320"></picture>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/hero-dark.svg">
+    <img src=".github/assets/hero-light.svg" width="100%" alt="AutoPwn-AI">
+  </picture>
+</p>
 
-# AutoPwn-AI
+<p align="center"><strong>Review security findings, manage lab access, and trace decisions back to the evidence.</strong></p>
 
-**Automated, continuous penetration-testing platform** with a chat-first AI agent, isolated Pro-CDP browser & Burp-style `ProxyGate`, bidirectional multimodal vision, granular RBAC, and one-command deployment for **universities** and **small security teams**.
+<p align="center">
+  <a href="https://github.com/AshrafMostafaNmap/AutoPwn-AI/actions/workflows/ci.yml"><img alt="CI on main" src="https://img.shields.io/github/actions/workflow/status/AshrafMostafaNmap/AutoPwn-AI/ci.yml?branch=main&amp;label=CI&amp;logo=githubactions&amp;logoColor=white&amp;labelColor=252b28"></a>
+  <a href="https://github.com/AshrafMostafaNmap/AutoPwn-AI/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/AshrafMostafaNmap/AutoPwn-AI?label=release&amp;labelColor=252b28&amp;color=126b32"></a>
+  <a href="https://github.com/AshrafMostafaNmap/AutoPwn-AI/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/AshrafMostafaNmap/AutoPwn-AI?style=flat&amp;logo=github&amp;labelColor=252b28&amp;color=126b32"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/AshrafMostafaNmap/AutoPwn-AI?labelColor=252b28&amp;color=126b32"></a>
+</p>
 
-Licensed under the [MIT License](LICENSE). Pre-built multi-arch container images (`linux/amd64` and `linux/arm64`) are published to GHCR on every release.
+<p align="center">
+  <a href="#overview">Overview</a> · <a href="#features">Features</a> · <a href="#demo">Demo</a> · <a href="#architecture">Architecture</a> · <a href="#tech-stack">Tech Stack</a> · <a href="#quick-start">Quick Start</a> · <a href="#license">License</a>
+</p>
 
-> **Authorized Use Only:** AutoPwn-AI executes real security scans and browser traffic. Run it strictly against systems you own or have written authorization to test (by default the isolated `172.30.66.0/24` cyber range). See [SECURITY.md](SECURITY.md).
+## Overview
 
----
+AutoPwn-AI is a self-hosted security testing platform for universities and small security teams. Each lab has its own members, authorized scope, findings, and audit history. Supervisors can assign students a subset of the lab and give reviewers read-only access.
 
-## One-Command Quick Start
+> [!IMPORTANT]
+> Use AutoPwn-AI only on systems you own or have written permission to test. Read the [security policy](SECURITY.md) before working in a lab.
 
-Run on any Linux server (`Ubuntu`/`Debian`, `RHEL`/`Rocky`/`Alma`/`Fedora`, or `openSUSE`, `x86_64` or `arm64`, **4 GB RAM minimum**, 8 GB+ recommended):
+![Dark dashboard for University Lab with 24 open findings, a severity breakdown, and an eight-scan trend](.github/assets/overview.png)
 
-### Interactive Setup Wizard (Recommended)
+## Features
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/AshrafMostafaNmap/AutoPwn-AI/main/install.sh | bash
-```
+| Task | What you can do |
+| --- | --- |
+| Manage a class | Review join requests, assign roles, and restrict each student to a subset of the lab’s approved addresses. |
+| Prioritize findings | Compare severity trends, inspect supporting evidence, and review risk acceptances that are about to expire. |
+| Review AI assistance | Read a proposed plan in chat, check its scope, and review approval decisions alongside the session history. |
+| Trace changes | Filter audit events by action or actor, verify the hash chain, and export the log as NDJSON. |
+| Share results | Export Markdown reports for people and SARIF for tools that consume structured findings. |
 
-### University / Classroom Cyber Range (Non-Interactive)
+## Demo
 
-Deploys the full platform, isolated Pro-CDP browser & `ProxyGate` (zero proxy internet egress), the isolated `172.30.66.0/24` cyber range (`web`, `ftp`, `ssh`, `redis`, `db`, `OWASP Juice Shop`), seeds a ready-to-use **Cyber Range** lab, opens `:8443`/`:8444`, and enables boot autostart:
+The screenshots use the React dashboard with sample data. In **Overview**, the last bar shows seven critical or high findings. The severity chart breaks those down into two critical and five high.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/AshrafMostafaNmap/AutoPwn-AI/main/install.sh | \
-  bash -s -- --profile university --seed-lab --autostart --open-firewall --non-interactive
-```
+In **Audit**, select **Verify chain** to check the integrity of the event history. The animation illustrates the last three links in a 128-entry example.
 
-### Small Company / Internal Security Team (Non-Interactive)
+![An illustrated chain verification connects events 126 through 128 and returns Chain intact](.github/assets/audit-check.svg)
 
-Deploys the clean production platform + Pro-CDP browser & `ProxyGate` with **zero demo vulnerable containers**, ready for authorized internal or scoped external targets:
+<details>
+<summary><strong>View the Audit screen in light mode</strong></summary>
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/AshrafMostafaNmap/AutoPwn-AI/main/install.sh | \
-  bash -s -- --profile team --domain autopwn.corp.local --autostart --open-firewall --non-interactive
-```
+![Light dashboard showing the verified audit chain, action and actor filters, and sample membership events](.github/assets/audit.png)
 
-The installer pulls pre-built multi-arch GHCR images (`ghcr.io/ashrafmostafanmap/autopwn-ai-{server,worker,browser}:latest`) and automatically falls back to a local Docker source build if GHCR is unreachable. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for custom PKI TLS certificates, offline/air-gapped campus bundles, hardware sizing (`4 GB` / `8 GB` / `10 GB elastic`), and day-2 `autopwn-server` commands.
+</details>
 
----
+## Architecture
 
-## Key Capabilities
+![React sends requests to FastAPI. Services enforce policy and use PostgreSQL for persistence. Redis queues carry background jobs to Celery workers.](.github/assets/architecture.svg)
 
-- **9-stage automated pipeline (works without any LLM):** authorization & resolved-IP scope check, discovery, port & service enumeration, vulnerability scanning (`nmap`, `nuclei`, `httpx`, `katana`, `ffuf`, `tlsx`, `subfinder`, `dnsx`, `gau`), normalization & deduplication, safe validation, risk scoring (`CVSS × criticality × exposure`), SHA-256 tamper-evident evidence, and Markdown/SARIF/MITRE ATT&CK/IOC reports.
-- **Chat-first AI agent (`pydantic-ai-slim` v2):** `plan → execute → validate` modes enforced server-side, persistent `/skill` workflows, two-tier dynamic tool activation (`MAX_ACTIVE=18` + `activate_tools`), per-lab `autonomy_mode` (`supervised` | `cyber_range_auto`), inline `record_agent_finding`, and multi-provider LiteLLM failover (OpenAI, Anthropic, Gemini, OpenRouter, NVIDIA NIM, Groq, local Ollama/vLLM).
-- **Isolated Pro-CDP browser & Burp-style `ProxyGate`:** 7 consolidated Pro-CDP tools (`browser_session`, `browser_act`, `browser_inspect_dom`, `browser_inspect_network`, `browser_inspect_storage`, `browser_inspect_sources`, `browser_eval_capture`) with live HTTP/WebSocket/SSE inspection, pause/modify/drop interception, and active replay. Every request passes through `mitmproxy` (`ProxyGate`) with resolved-IP `lab ∩ slice` enforcement and unconditional IMDS/loopback/link-local SSRF blocking. Optional `compose.proxy-egress.yaml` (`ADR G98`) enables scoped external web testing through `proxy` while keeping Chromium air-gapped on `agent_net`.
-- **Bidirectional multimodal vision:** user-to-agent PNG/JPEG/WEBP uploads sanitized via `Pillow>=13` CDR (`agent_messages.attachments`) and agent-to-user masked live screenshots (`ArtifactImage` `<dialog>` lightbox, `Browser → Shots` filmstrip, and MCP `ImageContent`).
-- **Granular RBAC, classroom governance & MCP:** 48 capability actions (including 8 `tools.*` toggles), per-user `user_permission_overrides`, bulk student CSV import, isolated target slices, student join-request queue, strict read-only `viewer`, owner-only historical read-only sessions for removed members (`G95`), tamper-evident PostgreSQL `audit_events` hash-chain, and PAT-authenticated `mcp.server.Server` (`:8444`).
-- **Fast, accessible React 19 dashboard (`dashboard/`):** strict TypeScript (`0 any`), Vite 8 SPA, WCAG 2.2 AA light/dark theme (`Geist Variable`), ref-counted WebSocket events (`LabEventsProvider`), lazy DevTools inspector, and first-JS strictly `< 150 KB` gzip.
+The dashboard asks the API for lab data. Services check access and apply lab rules before reading or changing records. PostgreSQL stores findings and audit events. Background jobs run separately, and the dashboard receives updates over WebSocket with an SSE fallback.
 
----
+[System architecture](docs/ARCHITECTURE.md) · [Data model](docs/architecture/02-data.md) · [Roles and permissions](docs/architecture/03-api-and-roles.md) · [Design decisions](docs/architecture/DECISIONS.md)
 
-## Architecture & Stack
+## Tech Stack
 
-- **Backend:** Python 3.12+ (runtime `python:3.13-slim-bookworm`), FastAPI, SQLAlchemy 2.0, Alembic (30 tables), Celery, Redis 7.4.11, PostgreSQL 16.16, `mitmproxy` 12.x, Playwright 1.66.x remote + CDP, `pydantic-ai-slim` 2.x, `litellm`, `mcp` SDK 2.x, `Pillow>=13`.
-- **Frontend:** React 19, TypeScript strict, Vite 8.4.6, React Router 7.18.8, `openapi-fetch`, `@fontsource-variable/geist` & `geist-mono`, Vitest, Playwright E2E, `eslint-plugin-jsx-a11y`.
-- **Strict layer contracts:** enforced on every push via `.importlinter` (5/5 contracts).
+<table>
+  <tr>
+    <td align="center" width="400">
+      <strong>Dashboard</strong><br><br>
+      <img src="https://skillicons.dev/icons?i=react,ts,vite" width="108" alt="React, TypeScript, Vite"><br>
+      <sub>React, TypeScript, Vite</sub><br><br>
+      <img src="https://img.shields.io/badge/Tests-Vitest-126b32?labelColor=252b28" alt="Vitest">
+    </td>
+    <td align="center" width="400">
+      <strong>Backend</strong><br><br>
+      <img src="https://skillicons.dev/icons?i=py,fastapi" width="86" alt="Python, FastAPI"><br>
+      <sub>Python, FastAPI</sub><br><br>
+      <img src="https://img.shields.io/badge/Jobs-Celery-126b32?labelColor=252b28" alt="Celery">
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="400">
+      <strong>Data</strong><br><br>
+      <img src="https://skillicons.dev/icons?i=postgres,redis" width="86" alt="PostgreSQL, Redis"><br>
+      <sub>PostgreSQL, Redis</sub><br><br>
+      <img src="https://img.shields.io/badge/ORM-SQLAlchemy-126b32?labelColor=252b28" alt="SQLAlchemy">
+    </td>
+    <td align="center" width="400">
+      <strong>Delivery</strong><br><br>
+      <img src="https://skillicons.dev/icons?i=docker,githubactions" width="86" alt="Docker, GitHub Actions"><br>
+      <sub>Docker, GitHub Actions</sub><br><br>
+      <img src="https://img.shields.io/badge/Images-GHCR-126b32?labelColor=252b28" alt="GitHub Container Registry">
+    </td>
+  </tr>
+</table>
 
----
+## Quick Start
 
-## Development & Verification Gates
+If you already have access to a lab, start with a read-only review.
 
-```bash
-# Python gate: ruff (C901 <= 15), lint-imports (5/5), full pytest (RBAC, OpenAPI drift, deploy)
-./tools/gate.sh
-python tools/agent_eval.py --suite scripted
+1. Sign in to the dashboard and select your lab in the sidebar.
+2. Open **Overview** and choose **Review findings** to inspect the evidence behind a finding.
+3. Open **Audit log** and filter by actor or action to see who changed what.
 
-# Dashboard gate: tsc (app + e2e), eslint + jsx-a11y, vitest, vite build, bundle size (< 150 KB gz)
-cd dashboard && npm run gate
-```
+The [deployment guide](docs/DEPLOYMENT.md) covers server sizing, classroom and team profiles, TLS, and backups. The [dashboard guide](design/README.md) describes the available screens and both themes.
 
----
+## License
 
-## Documentation Map
+AutoPwn-AI is available under the [MIT License](LICENSE). Bundled components retain their [third-party licenses](THIRD_PARTY.md).
 
-| Document | Description |
-|---|---|
-| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | One-command setup for universities & small teams, air-gapped bundles, TLS PKI, `autopwn-server` CLI |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Layered architecture, container isolation topology, 30-table schema & security invariants |
-| [docs/architecture/](docs/architecture/00-overview.md) | Detailed architecture specifications (`00-overview.md`–`04-agent.md`) and ADRs (`G1`–`G98`) |
-| [SECURITY.md](SECURITY.md) | Authorized-use policy, isolation boundaries, SSRF/CDR/vault/audit invariants, vulnerability reporting |
-| [design/README.md](design/README.md) | Dashboard screens, WCAG 2.2 AA design tokens, modular stylesheet layout, logo assets |
-| [TODO.md](TODO.md) | Open operational follow-ups and future backlog |
-| [LICENSE](LICENSE) / [THIRD_PARTY.md](THIRD_PARTY.md) | MIT license and third-party open-source security tool attributions |
+<p align="center">
+  <a href="#overview">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset=".github/assets/footer-dark.svg">
+      <img src=".github/assets/footer-light.svg" width="100%" alt="Back to overview">
+    </picture>
+  </a>
+</p>

@@ -85,9 +85,11 @@ def test_one_address_has_a_limit_of_its_own(world):
     assert wrong(world, "user9", ip="10.9.9.9").code == "bad_credentials"
 
 
-def test_login_rate_limit_works_without_redis(world):
+def test_login_rate_limit_works_without_redis(world, monkeypatch):
+    # Both database variants use the same address and frozen minute.
+    monkeypatch.setattr(auth, "_MEM_LOGIN_COUNTS", {})
+    world.set(login_per_minute=2)
     no_redis = replace(world.core, redis=None)
-    object.__setattr__(no_redis.settings, "login_per_minute", 2)
     for i in range(2):
         with pytest.raises(NotSignedIn):
             auth.login(no_redis, f"u{i}", "wrong-pass", ip="10.8.8.8")
