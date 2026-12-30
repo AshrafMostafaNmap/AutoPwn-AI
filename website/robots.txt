@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://ashrafmostafanmap.github.io/AutoPwn-AI/sitemap.xml

@@ -1,0 +1,858 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AutoPwn-AI — Policy-Governed Penetration Testing &amp; AI Security Platform</title>
+  <meta name="description" content="Self-hosted, policy-governed penetration testing platform for universities and small security teams. 8-stage scan pipeline, chat-first AI agent (plan → execute → validate), ProxyGate SSRF-hardened mitmproxy, isolated Pro-CDP browser, and tamper-evident audit hash chain.">
+  <meta name="theme-color" content="#141716">
+  <link rel="canonical" href="https://ashrafmostafanmap.github.io/AutoPwn-AI/">
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="AutoPwn-AI">
+  <meta property="og:title" content="AutoPwn-AI — Policy-Governed Penetration Testing &amp; AI Security Platform">
+  <meta property="og:description" content="8-stage automated scan pipeline, server-enforced AI agent modes, ProxyGate mitmproxy, isolated Pro-CDP Chromium, granular RBAC, and one-command deployment.">
+  <meta property="og:url" content="https://ashrafmostafanmap.github.io/AutoPwn-AI/">
+  <meta property="og:image" content="https://ashrafmostafanmap.github.io/AutoPwn-AI/assets/overview-dark.png">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="AutoPwn-AI — Policy-Governed Penetration Testing Platform">
+  <meta name="twitter:description" content="Self-hosted security testing for classrooms and teams with strict scope enforcement, isolated browser tooling, and tamper-evident audit chains.">
+  <meta name="twitter:image" content="https://ashrafmostafanmap.github.io/AutoPwn-AI/assets/overview-dark.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("autopwn-site-theme");
+        var theme = saved === "light" || saved === "dark" ? saved : "dark";
+        document.documentElement.setAttribute("data-theme", theme);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", theme === "light" ? "#f7f8f8" : "#141716");
+      } catch (_) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container nav-bar">
+      <a class="brand-link" href="#top" aria-label="AutoPwn-AI Home">
+        <svg class="brand-lockup" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 63 13" shape-rendering="crispEdges" role="img" aria-label="AutoPwn">
+          <path class="pixel-ink" d="M0 0h2v1h-2zM13 0h2v1h-2zM0 1h1v1h-1zM14 1h1v1h-1zM0 2h1v1h-1zM14 2h1v1h-1zM0 3h1v1h-1zM14 3h1v1h-1zM0 4h1v1h-1zM14 4h1v1h-1zM19 4h3v1h-3zM24 4h2v1h-2zM27 4h2v1h-2zM30 4h6v1h-6zM38 4h3v1h-3zM0 5h1v1h-1zM14 5h1v1h-1zM18 5h2v1h-2zM21 5h2v1h-2zM24 5h2v1h-2zM27 5h2v1h-2zM32 5h2v1h-2zM37 5h2v1h-2zM40 5h2v1h-2zM0 6h1v1h-1zM14 6h1v1h-1zM18 6h5v1h-5zM24 6h2v1h-2zM27 6h2v1h-2zM32 6h2v1h-2zM37 6h2v1h-2zM40 6h2v1h-2zM0 7h1v1h-1zM14 7h1v1h-1zM18 7h2v1h-2zM21 7h2v1h-2zM24 7h2v1h-2zM27 7h2v1h-2zM32 7h2v1h-2zM37 7h2v1h-2zM40 7h2v1h-2zM0 8h1v1h-1zM14 8h1v1h-1zM18 8h2v1h-2zM21 8h2v1h-2zM25 8h3v1h-3zM32 8h2v1h-2zM38 8h3v1h-3zM0 9h1v1h-1zM14 9h1v1h-1zM0 10h1v1h-1zM14 10h1v1h-1zM0 11h1v1h-1zM14 11h1v1h-1zM0 12h2v1h-2zM13 12h2v1h-2z"/>
+          <path class="pixel-accent" d="M4 2h1v1h-1zM10 2h1v1h-1zM5 3h1v1h-1zM9 3h1v1h-1zM6 4h3v1h-3zM43 4h4v1h-4zM49 4h2v1h-2zM54 4h2v1h-2zM57 4h2v1h-2zM61 4h2v1h-2zM3 5h1v1h-1zM5 5h5v1h-5zM11 5h1v1h-1zM43 5h2v1h-2zM46 5h2v1h-2zM49 5h2v1h-2zM52 5h1v1h-1zM54 5h2v1h-2zM57 5h3v1h-3zM61 5h2v1h-2zM4 6h3v1h-3zM8 6h3v1h-3zM43 6h4v1h-4zM49 6h2v1h-2zM52 6h1v1h-1zM54 6h2v1h-2zM57 6h6v1h-6zM3 7h4v1h-4zM8 7h4v1h-4zM43 7h2v1h-2zM49 7h7v1h-7zM57 7h2v1h-2zM60 7h3v1h-3zM4 8h3v1h-3zM8 8h3v1h-3zM43 8h2v1h-2zM50 8h2v1h-2zM53 8h2v1h-2zM57 8h2v1h-2zM61 8h2v1h-2zM3 9h1v1h-1zM5 9h2v1h-2zM8 9h2v1h-2zM11 9h1v1h-1zM5 10h5v1h-5z"/>
+        </svg>
+        <span class="version-pill" id="release-pill">v3.1.0</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary">
+        <a class="nav-link" href="#features">Capabilities</a>
+        <a class="nav-link" href="#safety">Agent &amp; Safety</a>
+        <a class="nav-link" href="#architecture">Isolation</a>
+        <a class="nav-link" href="#roles">RBAC</a>
+        <a class="nav-link" href="#deploy">Deploy</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button type="button" class="icon-btn" id="theme-toggle" aria-label="Switch color theme" title="Toggle Light / Dark theme">
+          <svg id="theme-icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg id="theme-icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+        </button>
+
+        <a class="btn btn-secondary btn-sm desktop-only" href="https://github.com/AshrafMostafaNmap/AutoPwn-AI" target="_blank" rel="noopener noreferrer">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/>
+          </svg>
+          GitHub
+          <span class="gh-star-count" id="gh-stars" hidden></span>
+        </a>
+
+        <a class="btn btn-primary btn-sm desktop-only" href="#deploy">Deploy Now</a>
+
+        <button type="button" class="icon-btn menu-toggle" id="menu-toggle" aria-expanded="false" aria-controls="mobile-drawer" aria-label="Open navigation menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-drawer" id="mobile-drawer" aria-label="Mobile navigation">
+      <a class="nav-link" href="#features">Capabilities</a>
+      <a class="nav-link" href="#safety">Agent &amp; Safety</a>
+      <a class="nav-link" href="#architecture">Isolation</a>
+      <a class="nav-link" href="#roles">RBAC</a>
+      <a class="nav-link" href="#deploy">Deploy</a>
+      <div class="mobile-drawer-actions">
+        <a class="btn btn-secondary btn-sm" href="https://github.com/AshrafMostafaNmap/AutoPwn-AI" target="_blank" rel="noopener noreferrer">GitHub Repo</a>
+        <a class="btn btn-primary btn-sm" href="#deploy">Deploy Now</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="hero" id="top">
+      <div class="container hero-inner">
+        <div class="hero-copy">
+          <div class="eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            <span>Open Source · MIT License · Multi-Arch GHCR (AMD64 &amp; ARM64)</span>
+          </div>
+
+          <h1>Policy-governed pentesting, from automated scans to <span class="accent-word">verified evidence</span>.</h1>
+
+          <p class="hero-subtitle">
+            AutoPwn-AI is a self-hosted security testing platform built for universities and small security teams. Combine a deterministic 8-stage scan pipeline (works without any LLM) with a server-gated AI agent, an SSRF-hardened <code>ProxyGate</code>, an isolated Pro-CDP browser, and a tamper-evident audit hash chain.
+          </p>
+
+          <div class="hero-ctas">
+            <a class="btn btn-primary" href="#deploy">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>
+              </svg>
+              One-Command Install
+            </a>
+            <a class="btn btn-secondary" href="https://github.com/AshrafMostafaNmap/AutoPwn-AI/releases/latest" target="_blank" rel="noopener noreferrer">
+              Release v3.1.0
+            </a>
+            <a class="btn btn-ghost" href="https://github.com/AshrafMostafaNmap/AutoPwn-AI/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer">
+              Architecture Docs
+            </a>
+          </div>
+
+          <div class="quick-cmd" aria-label="One-command server installation">
+            <div class="quick-cmd-code">
+              <span class="quick-cmd-prompt" aria-hidden="true">$</span>
+              <code id="hero-install-cmd">curl -fsSL https://raw.githubusercontent.com/AshrafMostafaNmap/AutoPwn-AI/main/install.sh | bash</code>
+            </div>
+            <button type="button" class="copy-btn" data-copy-target="hero-install-cmd" aria-label="Copy one-command installer">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+              </svg>
+              <span>Copy</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Interactive Dashboard Preview Showcase -->
+        <div class="showcase-shell" id="showcase">
+          <div class="showcase-chrome">
+            <div class="window-dots" aria-hidden="true">
+              <span class="window-dot"></span>
+              <span class="window-dot"></span>
+              <span class="window-dot live"></span>
+            </div>
+
+            <div class="showcase-tabs" role="tablist" aria-label="Dashboard previews">
+              <button type="button" class="tab-pill" role="tab" aria-selected="true" data-preview="overview">Overview · Dark</button>
+              <button type="button" class="tab-pill" role="tab" aria-selected="false" data-preview="audit">Audit Chain · Light</button>
+              <button type="button" class="tab-pill" role="tab" aria-selected="false" data-preview="verify">Chain Integrity · SVG</button>
+            </div>
+
+            <button type="button" class="btn btn-ghost btn-sm" id="open-lightbox">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>
+              </svg>
+              Expand
+            </button>
+          </div>
+
+          <div class="showcase-stage" id="showcase-stage" data-surface="dark" role="button" tabindex="0" aria-label="Open full-size dashboard preview">
+            <img id="showcase-img" src="./assets/overview-dark.png" alt="AutoPwn-AI dark dashboard showing 24 open findings, severity breakdown, and an eight-scan critical and high trend">
+          </div>
+
+          <div class="showcase-footer">
+            <span id="showcase-caption">React 19 + TypeScript dashboard (&lt; 150 KB first-JS gzip, WCAG 2.2 AA contrast, live WebSocket + SSE fallback).</span>
+            <div class="telemetry-strip">
+              <span class="badge-chip ok">Policy.check enforced</span>
+              <span class="badge-chip">17/17 isolation checks</span>
+              <span class="badge-chip">No pure #000</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Verified Engineering Metrics -->
+    <section class="metrics-section" aria-label="Verified platform metrics">
+      <div class="container">
+        <div class="metrics-grid">
+          <div class="metric-cell">
+            <div class="metric-value">8<span class="unit"> Stages</span></div>
+            <div class="metric-label">Scan Pipeline</div>
+            <div class="metric-sub">Runs with zero LLM configured</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-value">41<span class="unit"> Tools</span></div>
+            <div class="metric-label">Curated Toolkit</div>
+            <div class="metric-sub">MAX_ACTIVE=18 + hot activation</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-value">126<span class="unit"> Ops</span></div>
+            <div class="metric-label">OpenAPI Surface</div>
+            <div class="metric-sub">CI drift-checked TypeScript types</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-value">30<span class="unit"> Tables</span></div>
+            <div class="metric-label">PostgreSQL 16</div>
+            <div class="metric-sub">Immutable hash-chained audit log</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-value">5<span class="unit">/5</span></div>
+            <div class="metric-label">Layer Contracts</div>
+            <div class="metric-sub">Mechanically checked by import-linter</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-value">2,122<span class="unit">+</span></div>
+            <div class="metric-label">Automated Tests</div>
+            <div class="metric-sub">Python, Vitest &amp; Chromium E2E</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Capabilities Bento -->
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">Core Capabilities</div>
+          <h2>Everything a classroom or security team needs in one self-hosted stack.</h2>
+          <p>Deterministic scanning, policy-gated AI reasoning, isolated web tooling, and tamper-evident governance—all backed by one PostgreSQL database and zero external SaaS lock-in.</p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>
+              </svg>
+            </div>
+            <h3>8-Stage Automated Scan Pipeline</h3>
+            <p>Authorization &amp; scope check, host discovery, service enumeration, curated vulnerability scanning, deduplication, safe validation, contextual risk scoring (<code>CVSS × criticality × exposure</code>), and SHA-256 evidence storage—100% usable with zero LLM keys.</p>
+            <div class="tag-row">
+              <span class="code-tag">nmap</span>
+              <span class="code-tag">nuclei</span>
+              <span class="code-tag">httpx</span>
+              <span class="code-tag">katana</span>
+              <span class="code-tag">ffuf</span>
+              <span class="code-tag">tlsx</span>
+            </div>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+              </svg>
+            </div>
+            <h3>Chat-First AI Agent &amp; Multi-Provider Gateway</h3>
+            <p>Built on <code>pydantic-ai-slim</code> v2 and LiteLLM supporting OpenRouter, OpenAI, Anthropic, Gemini, NVIDIA NIM, Groq, and local Ollama/vLLM. Dual-model routing (<code>agent_fast</code> / <code>agent_reason</code>), per-user token budgets, and strict zero-failover on provider moderation refusals.</p>
+            <div class="tag-row">
+              <span class="code-tag">pydantic-ai v2</span>
+              <span class="code-tag">LiteLLM</span>
+              <span class="code-tag">Ollama / vLLM</span>
+            </div>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>
+              </svg>
+            </div>
+            <h3>ProxyGate &amp; Origin-Scoped Secret Vault</h3>
+            <p>Every HTTP and browser request transits <code>mitmproxy</code> with HMAC run auth, single-resolve IP scope checks (<code>lab ∩ slice</code>), unconditional IMDS/loopback/link-local SSRF blocking (<code>403</code>), live flow recording, and <code>«secret:ID»</code> redaction so credentials never reach the LLM.</p>
+            <div class="tag-row">
+              <span class="code-tag">mitmproxy 12</span>
+              <span class="code-tag">HMAC auth</span>
+              <span class="code-tag">SSRF guard</span>
+            </div>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M8 7h.01M12 7h.01"/>
+              </svg>
+            </div>
+            <h3>Isolated Pro-CDP Browser &amp; Multimodal Vision</h3>
+            <p>Playwright Chromium runs on an internal-only network with zero DB/Redis and zero direct internet. Seven consolidated Pro-CDP tools offer DOM, network, storage, JS surface, Burp-style route intercept, masked screenshots, and Pillow CDR re-encoded user image uploads.</p>
+            <div class="tag-row">
+              <span class="code-tag">Playwright 1.66</span>
+              <span class="code-tag">63 CDP methods</span>
+              <span class="code-tag">Pillow CDR</span>
+            </div>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>
+              </svg>
+            </div>
+            <h3>Tamper-Evident Audit Chain &amp; Exports</h3>
+            <p>Every sensitive action appends to a hash-chained <code>audit_events</code> table hardened via PostgreSQL <code>REVOKE</code> and an immutability trigger. Verify integrity in one click and export NDJSON audit logs, Markdown reports, <strong>SARIF 2.1.0</strong>, <strong>MITRE ATT&amp;CK Navigator</strong> layers, and live IOC feeds.</p>
+            <div class="tag-row">
+              <span class="code-tag">SARIF 2.1</span>
+              <span class="code-tag">ATT&amp;CK</span>
+              <span class="code-tag">NDJSON</span>
+              <span class="code-tag">SHA-256</span>
+            </div>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+              </svg>
+            </div>
+            <h3>Authenticated MCP Server (<code>:8444/mcp</code>)</h3>
+            <p>Connect external MCP-compatible IDEs and clients over PAT-authenticated Streamable HTTP using the official <code>mcp.server.Server</code> API. External clients inherit the exact same <code>toolkit</code>, RBAC permissions, resolved-IP <code>lab ∩ slice</code>, and audit trail.</p>
+            <div class="tag-row">
+              <span class="code-tag">Streamable HTTP</span>
+              <span class="code-tag">PAT auth</span>
+              <span class="code-tag">ImageContent</span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Agent Governance & Policy.check -->
+    <section class="section" id="safety">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">Server-Enforced Safety</div>
+          <h2>Prompts never grant authority. Code enforces every mode and every IP.</h2>
+          <p>Even if a scanned target returns prompt-injection instructions, the server computes the active agent mode from the approved task plan and runs every target-touching call through <code>Policy.check</code> before queueing.</p>
+        </div>
+
+        <div class="policy-strip" aria-label="Policy.check six-gate chain">
+          <div class="policy-gate">
+            <div class="policy-gate-num">GATE 01</div>
+            <div class="policy-gate-name">Active User</div>
+            <div class="policy-gate-detail">Valid session / PAT</div>
+          </div>
+          <div class="policy-gate">
+            <div class="policy-gate-num">GATE 02</div>
+            <div class="policy-gate-name">RBAC &amp; tools.*</div>
+            <div class="policy-gate-detail">effective_permissions</div>
+          </div>
+          <div class="policy-gate">
+            <div class="policy-gate-num">GATE 03</div>
+            <div class="policy-gate-name">Lab Unlocked</div>
+            <div class="policy-gate-detail">Active engagement</div>
+          </div>
+          <div class="policy-gate">
+            <div class="policy-gate-num">GATE 04</div>
+            <div class="policy-gate-name">Authorization &amp; RoE</div>
+            <div class="policy-gate-detail">Recorded approval</div>
+          </div>
+          <div class="policy-gate">
+            <div class="policy-gate-num">GATE 05</div>
+            <div class="policy-gate-name">Time Window</div>
+            <div class="policy-gate-detail">Within schedule</div>
+          </div>
+          <div class="policy-gate">
+            <div class="policy-gate-num">GATE 06</div>
+            <div class="policy-gate-name">Resolved IP Scope</div>
+            <div class="policy-gate-detail">lab ∩ slice pinned</div>
+          </div>
+        </div>
+
+        <div class="mode-tabs" role="tablist" aria-label="Agent execution modes">
+          <button type="button" class="mode-tab" role="tab" aria-selected="true" data-mode="plan">
+            <span class="mode-tab-step">01 · PLANNER</span>
+            <span class="mode-tab-title">plan mode</span>
+            <span class="mode-tab-sub">Read-only inspection &amp; task proposal</span>
+          </button>
+          <button type="button" class="mode-tab" role="tab" aria-selected="false" data-mode="execute">
+            <span class="mode-tab-step">02 · EXECUTOR</span>
+            <span class="mode-tab-title">execute mode</span>
+            <span class="mode-tab-sub">Pinned tools, pinned targets, fixed budget</span>
+          </button>
+          <button type="button" class="mode-tab" role="tab" aria-selected="false" data-mode="validate">
+            <span class="mode-tab-step">03 · VALIDATOR</span>
+            <span class="mode-tab-title">validate mode</span>
+            <span class="mode-tab-sub">Unbiased independent finding verification</span>
+          </button>
+        </div>
+
+        <div class="safety-grid">
+          <div class="panel-card" aria-live="polite">
+            <dl class="kv-list" id="mode-details"></dl>
+          </div>
+
+          <div class="sim-console" aria-live="polite">
+            <div class="sim-console-head">
+              <span id="sim-session-title">session · mode=plan</span>
+              <span class="sim-state-badge" id="sim-state-badge">Zero target contact</span>
+            </div>
+            <div class="sim-console-body" id="sim-console-body"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Architecture & Network Isolation Explorer -->
+    <section class="section" id="architecture">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">Defense-in-Depth Topology</div>
+          <h2>Isolated containers, least-privilege roles, and strict layer boundaries.</h2>
+          <p>Click any runtime container below to inspect its Docker network attachments, Linux capabilities, volume boundaries, and memory caps (automatically tuned for 4 GB, 8 GB, or 10 GB elastic hosts).</p>
+        </div>
+
+        <div class="topo-layout">
+          <div class="zone-stack">
+            <div class="zone-box">
+              <div class="zone-header">
+                <span class="zone-title">backend (no outbound NAT)</span>
+                <span class="zone-tag">Internal control plane</span>
+              </div>
+              <div class="node-grid">
+                <button type="button" class="topo-node" data-node="api" aria-pressed="true">
+                  <span class="topo-node-name">api</span>
+                  <span class="topo-node-role">FastAPI HTTPS :8443 + SPA</span>
+                </button>
+                <button type="button" class="topo-node" data-node="beat" aria-pressed="false">
+                  <span class="topo-node-name">beat</span>
+                  <span class="topo-node-role">Schedules &amp; expiry</span>
+                </button>
+                <button type="button" class="topo-node" data-node="postgres" aria-pressed="false">
+                  <span class="topo-node-name">postgres &amp; redis</span>
+                  <span class="topo-node-role">PG 16.16 · Redis 7.4.11</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="zone-box">
+              <div class="zone-header">
+                <span class="zone-title">egress + backend</span>
+                <span class="zone-tag">LLM &amp; MCP only — never lab/agent_net</span>
+              </div>
+              <div class="node-grid">
+                <button type="button" class="topo-node" data-node="agent" aria-pressed="false">
+                  <span class="topo-node-name">agent</span>
+                  <span class="topo-node-role">pydantic-ai · LiteLLM · MCP :8444</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="zone-box">
+              <div class="zone-header">
+                <span class="zone-title">agent_net (internal: true)</span>
+                <span class="zone-tag strict">Zero direct internet · SSRF blocked</span>
+              </div>
+              <div class="node-grid">
+                <button type="button" class="topo-node" data-node="proxy" aria-pressed="false">
+                  <span class="topo-node-name">proxy (ProxyGate)</span>
+                  <span class="topo-node-role">mitmproxy scope &amp; secret vault</span>
+                </button>
+                <button type="button" class="topo-node" data-node="browser" aria-pressed="false">
+                  <span class="topo-node-name">browser</span>
+                  <span class="topo-node-role">Playwright Chromium (pwuser)</span>
+                </button>
+                <button type="button" class="topo-node" data-node="browser-worker" aria-pressed="false">
+                  <span class="topo-node-name">browser-worker</span>
+                  <span class="topo-node-role">Pro-CDP WarmSessionPool</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="zone-box">
+              <div class="zone-header">
+                <span class="zone-title">host setpriv (uid 10001) &amp; isolated lab (172.30.66.0/24)</span>
+                <span class="zone-tag">Single CLI execution path</span>
+              </div>
+              <div class="node-grid">
+                <button type="button" class="topo-node" data-node="worker" aria-pressed="false">
+                  <span class="topo-node-name">worker</span>
+                  <span class="topo-node-role">8-stage pipeline &amp; CLI scanners</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <aside class="panel-card inspector-sticky" aria-live="polite" aria-label="Container specification inspector">
+            <div class="inspector-header">
+              <div>
+                <h3 class="inspector-title" id="topo-title">api</h3>
+                <p class="inspector-sub" id="topo-subtitle">FastAPI HTTPS :8443, SPA static hosting, Auth/RBAC, WebSocket &amp; SSE</p>
+              </div>
+              <span class="badge-chip ok" id="topo-mem">512m default</span>
+            </div>
+            <dl class="kv-list" id="topo-details"></dl>
+          </aside>
+        </div>
+
+        <div class="layer-strip">
+          <div class="layer-strip-head">
+            <h3>Mechanically Enforced Python Architecture (<code>.importlinter</code> — 5/5 KEPT)</h3>
+            <span class="badge-chip ok">Verified on every PR &amp; push</span>
+          </div>
+          <div class="layer-chain">
+            <div class="layer-item">
+              <strong>launcher → siblings</strong>
+              <span><code>api | worker | agent | mcp | proxy | browser</code> never cross-import.</span>
+            </div>
+            <div class="layer-item">
+              <strong>api isolation</strong>
+              <span>Forbids direct <code>autopwn.db</code>, <code>sqlalchemy</code>, and <code>litellm</code>. Never touches keys.</span>
+            </div>
+            <div class="layer-item">
+              <strong>worker exclusivity</strong>
+              <span>Only <code>worker</code> imports <code>autopwn.pipeline</code> and <code>autopwn.adapters</code>.</span>
+            </div>
+            <div class="layer-item">
+              <strong>pure domain</strong>
+              <span><code>autopwn.domain</code> forbids internal imports and external I/O libraries.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Classrooms, Teams & Interactive RBAC -->
+    <section class="section" id="roles">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">Universities &amp; Security Teams</div>
+          <h2>Isolated by default for 500-student classes and small ops teams.</h2>
+          <p>Four built-in roles, 48 granular permissions (including 8 <code>tools.*</code> capabilities), per-lab student isolation policies, atomic bulk CSV slice management, and immutable <code>viewer</code> read-only protection.</p>
+        </div>
+
+        <div class="split-cards">
+          <article class="profile-card">
+            <h3>University &amp; Classroom Lab</h3>
+            <p>Ship a complete, self-contained <code>172.30.66.0/24</code> cyber range (Web, FTP, SSH, Redis, DB, OWASP Juice Shop) with strict student boundaries.</p>
+            <ul class="check-list">
+              <li><span class="check-mark" aria-hidden="true">✓</span><span><strong>Isolated by default:</strong> New student memberships start with an empty read-only slice (<code>student_slice_policy: "isolated"</code>) across CSV import, manual add, and join approvals.</span></li>
+              <li><span class="check-mark" aria-hidden="true">✓</span><span><strong>Bulk CSV target slices:</strong> Preview and validate assignments for an entire class; one bad row stops the batch with line-level diagnostics and all-or-nothing atomic commit.</span></li>
+              <li><span class="check-mark" aria-hidden="true">✓</span><span><strong>Historical Q4 archives:</strong> Removed lab members retain owner-only read-only access to their past sessions and artifacts without re-gaining lab access.</span></li>
+            </ul>
+          </article>
+
+          <article class="profile-card">
+            <h3>Small Company Security Team</h3>
+            <p>Deploy the clean production stack with zero vulnerable demo containers, explicit written authorization gates, and optional proxy-only egress.</p>
+            <ul class="check-list">
+              <li><span class="check-mark" aria-hidden="true">✓</span><span><strong>Zero demo targets:</strong> Clean core + Pro-CDP browser &amp; <code>ProxyGate</code> ready for authorized internal or scoped external engagements.</span></li>
+              <li><span class="check-mark" aria-hidden="true">✓</span><span><strong>Scoped external egress (ADR G98):</strong> Toggle <code>autopwn-server proxy-egress on</code> to route only <code>proxy</code> to internet targets while IMDS/loopback SSRF stays unconditionally blocked.</span></li>
+              <li><span class="check-mark" aria-hidden="true">✓</span><span><strong>Audit-ready exports:</strong> Share verified Markdown reports with leadership, SARIF 2.1.0 with GitHub/CI tools, and ATT&amp;CK layers with defenders.</span></li>
+            </ul>
+          </article>
+        </div>
+
+        <div class="rbac-toolbar">
+          <div class="role-filters" role="group" aria-label="Filter RBAC role highlight">
+            <button type="button" class="role-btn" data-role="all" aria-pressed="true">All Roles</button>
+            <button type="button" class="role-btn" data-role="admin" aria-pressed="false">admin</button>
+            <button type="button" class="role-btn" data-role="supervisor" aria-pressed="false">supervisor</button>
+            <button type="button" class="role-btn" data-role="viewer" aria-pressed="false">viewer</button>
+            <button type="button" class="role-btn" data-role="student" aria-pressed="false">student</button>
+          </div>
+          <span class="badge-chip">401 unauth · 403 policy/slice · 404 anti-leak</span>
+        </div>
+
+        <div class="role-callout" id="role-callout" aria-live="polite">
+          Select any role above to inspect its exact boundaries across platform management, labs, scanning, AI chat, and audit integrity.
+        </div>
+
+        <div class="table-wrap">
+          <table class="rbac-table" id="rbac-table">
+            <thead>
+              <tr>
+                <th scope="col">Capability</th>
+                <th scope="col" class="col-role" data-col="admin">admin</th>
+                <th scope="col" class="col-role" data-col="supervisor">supervisor</th>
+                <th scope="col" class="col-role" data-col="viewer">viewer</th>
+                <th scope="col" class="col-role" data-col="student">student</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Platform users, permission overrides, LLM keys &amp; system health</td>
+                <td class="col-role" data-col="admin"><span class="perm-pill perm-all">All labs</span></td>
+                <td class="col-role" data-col="supervisor"><span class="perm-pill perm-no">—</span></td>
+                <td class="col-role" data-col="viewer"><span class="perm-pill perm-no">—</span></td>
+                <td class="col-role" data-col="student"><span class="perm-pill perm-no">—</span></td>
+              </tr>
+              <tr>
+                <td>Lab scope, authorization, RoE, time window &amp; staff roles</td>
+                <td class="col-role" data-col="admin"><span class="perm-pill perm-all">All labs</span></td>
+                <td class="col-role" data-col="supervisor"><span class="perm-pill perm-no">—</span></td>
+                <td class="col-role" data-col="viewer"><span class="perm-pill perm-no">—</span></td>
+                <td class="col-role" data-col="student"><span class="perm-pill perm-no">—</span></td>
+              </tr>
+              <tr>
+                <td>Student CSV import, individual &amp; bulk CSV target slices</td>
+                <td class="col-role" data-col="admin"><span class="perm-pill perm-all">All labs</span></td>
+                <td class="col-role" data-col="supervisor"><span class="perm-pill perm-lab">Assigned</span></td>
+                <td class="col-role" data-col="viewer"><span class="perm-pill perm-no">—</span></td>
+                <td class="col-role" data-col="student"><span class="perm-pill perm-no">—</span></td>
+              </tr>
+              <tr>
+                <td>Approve intrusive validations &amp; sign off findings</td>
+                <td class="col-role" data-col="admin"><span class="perm-pill perm-all">All labs</span></td>
+                <td class="col-role" data-col="supervisor"><span class="perm-pill perm-lab">Assigned</span></td>
+                <td class="col-role" data-col="viewer"><span class="perm-pill perm-no">—</span></td>
+                <td class="col-role" data-col="student"><span class="perm-pill perm-no">—</span></td>
+              </tr>
+              <tr>
+                <td>Launch pipeline scans &amp; use AI chat agent</td>
+                <td class="col-role" data-col="admin"><span class="perm-pill perm-all">All labs</span></td>
+                <td class="col-role" data-col="supervisor"><span class="perm-pill perm-lab">Assigned</span></td>
+                <td class="col-role" data-col="viewer"><span class="perm-pill perm-no">—</span></td>
+                <td class="col-role" data-col="student"><span class="perm-pill perm-slice">lab ∩ slice</span></td>
+              </tr>
+              <tr>
+                <td>Read findings, reports, SARIF / ATT&amp;CK / IOCs</td>
+                <td class="col-role" data-col="admin"><span class="perm-pill perm-all">All labs</span></td>
+                <td class="col-role" data-col="supervisor"><span class="perm-pill perm-lab">Assigned</span></td>
+                <td class="col-role" data-col="viewer"><span class="perm-pill perm-ro">Read-only</span></td>
+                <td class="col-role" data-col="student"><span class="perm-pill perm-slice">Own results</span></td>
+              </tr>
+              <tr>
+                <td>Verify hash-chained audit log &amp; export NDJSON</td>
+                <td class="col-role" data-col="admin"><span class="perm-pill perm-all">All labs</span></td>
+                <td class="col-role" data-col="supervisor"><span class="perm-pill perm-lab">Assigned</span></td>
+                <td class="col-role" data-col="viewer"><span class="perm-pill perm-ro">Read-only</span></td>
+                <td class="col-role" data-col="student"><span class="perm-pill perm-no">—</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive One-Command Deployment Configurator -->
+    <section class="section" id="deploy">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">One-Command Deployment</div>
+          <h2>From bare Linux VM to verified HTTPS stack in minutes.</h2>
+          <p>Runs on Ubuntu/Debian (<code>apt</code>), RHEL/Rocky/Alma/Fedora (<code>dnf</code>/<code>yum</code>), and openSUSE (<code>zypper</code>) across <code>x86_64</code> and <code>arm64</code> using pre-built multi-arch GHCR images or local builds.</p>
+        </div>
+
+        <div class="deploy-grid">
+          <div class="configurator-card">
+            <div class="config-tabs" role="tablist" aria-label="Deployment profiles">
+              <button type="button" class="tab-pill" role="tab" aria-selected="true" data-profile="interactive">Guided Wizard</button>
+              <button type="button" class="tab-pill" role="tab" aria-selected="false" data-profile="university">University Cyber Range</button>
+              <button type="button" class="tab-pill" role="tab" aria-selected="false" data-profile="team">Small Security Team</button>
+              <button type="button" class="tab-pill" role="tab" aria-selected="false" data-profile="offline">Air-Gapped Offline</button>
+            </div>
+
+            <div class="config-body">
+              <p class="config-summary" id="deploy-summary">
+                Interactive prompt lets you choose a profile, configure TLS or auto-detect LAN IP, tune container RAM caps automatically, and pull pre-built GHCR images.
+              </p>
+
+              <div class="flag-controls" id="flag-controls">
+                <label class="flag-toggle" id="wrap-seed">
+                  <input type="checkbox" id="opt-seed-lab" checked>
+                  <span><code>--seed-lab</code></span>
+                </label>
+                <label class="flag-toggle" id="wrap-autostart">
+                  <input type="checkbox" id="opt-autostart" checked>
+                  <span><code>--autostart</code></span>
+                </label>
+                <label class="flag-toggle" id="wrap-firewall">
+                  <input type="checkbox" id="opt-firewall" checked>
+                  <span><code>--open-firewall</code></span>
+                </label>
+                <label class="flag-toggle" id="wrap-egress">
+                  <input type="checkbox" id="opt-egress">
+                  <span><code>--with-proxy-egress</code></span>
+                </label>
+                <label class="flag-toggle" id="wrap-build">
+                  <input type="checkbox" id="opt-build">
+                  <span><code>--build</code> (local)</span>
+                </label>
+                <div class="domain-field" id="wrap-domain">
+                  <label for="opt-domain">--domain</label>
+                  <input type="text" id="opt-domain" placeholder="autopwn.corp.local" autocomplete="off" spellcheck="false">
+                </div>
+              </div>
+
+              <div class="terminal-box">
+                <div class="terminal-bar">
+                  <span id="deploy-term-label">bash · Linux (x86_64 / arm64)</span>
+                  <button type="button" class="copy-btn" data-copy-target="deploy-command">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                    </svg>
+                    <span>Copy command</span>
+                  </button>
+                </div>
+                <pre class="terminal-pre"><code id="deploy-command">curl -fsSL https://raw.githubusercontent.com/AshrafMostafaNmap/AutoPwn-AI/main/install.sh | bash</code></pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="ops-split">
+            <div class="panel-card">
+              <h3 style="margin:0 0 0.85rem;font-size:1.05rem;">Automatic Hardware Sizing</h3>
+              <table class="sizing-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Profile</th>
+                    <th scope="col">RAM / Disk</th>
+                    <th scope="col">Caps Applied</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>Compact VM</strong></td>
+                    <td>4 GB (+2 GB swap) · 15 GB+</td>
+                    <td>Auto 4 GB baseline</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Classroom / Team</strong></td>
+                    <td>8 GB · 25 GB+</td>
+                    <td>Default 8 GB caps</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Heavy Concurrent</strong></td>
+                    <td>10–16 GB+ · 40 GB+</td>
+                    <td>Auto <code>elastic-10gb</code> overlay</td>
+                  </tr>
+                </tbody>
+              </table>
+              <p style="margin:0.9rem 0 0;font-size:0.84rem;color:var(--tx2);">
+                After install, open <code>https://&lt;host&gt;:8443/</code> as <code>admin</code> using the one-time password printed at completion and rotate immediately. Postgres, Redis, and ProxyGate stay strictly bound to <code>127.0.0.1</code>.
+              </p>
+            </div>
+
+            <div class="panel-card">
+              <h3 style="margin:0 0 0.85rem;font-size:1.05rem;">Day-2 Operations (<code>autopwn-server</code>)</h3>
+              <div class="cli-list">
+                <div class="cli-row">
+                  <div class="cli-row-text">
+                    <code id="cli-doctor">autopwn-server doctor --isolation</code>
+                    <span>12-point health, memory caps, audit chain &amp; ProxyGate SSRF verification</span>
+                  </div>
+                  <button type="button" class="copy-btn" data-copy-target="cli-doctor" aria-label="Copy doctor command">Copy</button>
+                </div>
+                <div class="cli-row">
+                  <div class="cli-row-text">
+                    <code id="cli-backup">autopwn-server backup --encrypt --keep 7</code>
+                    <span>AES-256-CBC PBKDF2 encrypted PG dump, split volumes &amp; SHA256SUMS</span>
+                  </div>
+                  <button type="button" class="copy-btn" data-copy-target="cli-backup" aria-label="Copy backup command">Copy</button>
+                </div>
+                <div class="cli-row">
+                  <div class="cli-row-text">
+                    <code id="cli-upgrade">autopwn-server upgrade</code>
+                    <span>Pull latest release images, run Alembic migrations &amp; re-apply least-privilege roles</span>
+                  </div>
+                  <button type="button" class="copy-btn" data-copy-target="cli-upgrade" aria-label="Copy upgrade command">Copy</button>
+                </div>
+                <div class="cli-row">
+                  <div class="cli-row-text">
+                    <code id="cli-egress">autopwn-server proxy-egress on</code>
+                    <span>Toggle scoped proxy-only external web egress (IMDS/loopback stays blocked)</span>
+                  </div>
+                  <button type="button" class="copy-btn" data-copy-target="cli-egress" aria-label="Copy proxy-egress command">Copy</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Responsible / Authorized Use -->
+    <section class="section" aria-label="Authorized use notice">
+      <div class="container">
+        <div class="notice-banner">
+          <div>
+            <h3>Authorized Use Only</h3>
+            <p>AutoPwn-AI performs real network reconnaissance and web validation. Configure lab scope strictly for systems you own or have explicit written authorization to test. By design, AutoPwn has zero exploitation, exfiltration, or denial-of-service capability.</p>
+          </div>
+          <a class="btn btn-secondary" href="https://github.com/AshrafMostafaNmap/AutoPwn-AI/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">Read SECURITY.md</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand-link" href="#top" aria-label="Back to top">
+            <svg class="brand-lockup" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 63 13" shape-rendering="crispEdges" role="img" aria-label="AutoPwn">
+              <path class="pixel-ink" d="M0 0h2v1h-2zM13 0h2v1h-2zM0 1h1v1h-1zM14 1h1v1h-1zM0 2h1v1h-1zM14 2h1v1h-1zM0 3h1v1h-1zM14 3h1v1h-1zM0 4h1v1h-1zM14 4h1v1h-1zM19 4h3v1h-3zM24 4h2v1h-2zM27 4h2v1h-2zM30 4h6v1h-6zM38 4h3v1h-3zM0 5h1v1h-1zM14 5h1v1h-1zM18 5h2v1h-2zM21 5h2v1h-2zM24 5h2v1h-2zM27 5h2v1h-2zM32 5h2v1h-2zM37 5h2v1h-2zM40 5h2v1h-2zM0 6h1v1h-1zM14 6h1v1h-1zM18 6h5v1h-5zM24 6h2v1h-2zM27 6h2v1h-2zM32 6h2v1h-2zM37 6h2v1h-2zM40 6h2v1h-2zM0 7h1v1h-1zM14 7h1v1h-1zM18 7h2v1h-2zM21 7h2v1h-2zM24 7h2v1h-2zM27 7h2v1h-2zM32 7h2v1h-2zM37 7h2v1h-2zM40 7h2v1h-2zM0 8h1v1h-1zM14 8h1v1h-1zM18 8h2v1h-2zM21 8h2v1h-2zM25 8h3v1h-3zM32 8h2v1h-2zM38 8h3v1h-3zM0 9h1v1h-1zM14 9h1v1h-1zM0 10h1v1h-1zM14 10h1v1h-1zM0 11h1v1h-1zM14 11h1v1h-1zM0 12h2v1h-2zM13 12h2v1h-2z"/>
+              <path class="pixel-accent" d="M4 2h1v1h-1zM10 2h1v1h-1zM5 3h1v1h-1zM9 3h1v1h-1zM6 4h3v1h-3zM43 4h4v1h-4zM49 4h2v1h-2zM54 4h2v1h-2zM57 4h2v1h-2zM61 4h2v1h-2zM3 5h1v1h-1zM5 5h5v1h-5zM11 5h1v1h-1zM43 5h2v1h-2zM46 5h2v1h-2zM49 5h2v1h-2zM52 5h1v1h-1zM54 5h2v1h-2zM57 5h3v1h-3zM61 5h2v1h-2zM4 6h3v1h-3zM8 6h3v1h-3zM43 6h4v1h-4zM49 6h2v1h-2zM52 6h1v1h-1zM54 6h2v1h-2zM57 6h6v1h-6zM3 7h4v1h-4zM8 7h4v1h-4zM43 7h2v1h-2zM49 7h7v1h-7zM57 7h2v1h-2zM60 7h3v1h-3zM4 8h3v1h-3zM8 8h3v1h-3zM43 8h2v1h-2zM50 8h2v1h-2zM53 8h2v1h-2zM57 8h2v1h-2zM61 8h2v1h-2zM3 9h1v1h-1zM5 9h2v1h-2zM8 9h2v1h-2zM11 9h1v1h-1zM5 10h5v1h-5z"/>
+            </svg>
+          </a>
+          <p>Self-hosted, policy-governed penetration testing for isolated cyber ranges and authorized security assessments.</p>
+        </div>
+
+        <div class="footer-col">
+          <h4>Documentation</h4>
+          <ul>
+            <li><a href="https://github.com/AshrafMostafaNmap/AutoPwn-AI/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer">System Architecture</a></li>
+            <li><a href="https://github.com/AshrafMostafaNmap/AutoPwn-AI/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener noreferrer">Deployment Guide</a></li>
+            <li><a href="https://github.com/AshrafMostafaNmap/AutoPwn-AI/blob/main/docs/architecture/03-api-and-roles.md" target="_blank" rel="noopener noreferrer">API &amp; RBAC Reference</a></li>
+            <li><a href="https://github.com/AshrafMostafaNmap/AutoPwn-AI/blob/main/docs/architecture/04-agent.md" target="_blank" rel="noopener noreferrer">Agent, ProxyGate &amp; MCP</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4>Project</h4>
+          <ul>
+            <li><a href="https://github.com/AshrafMostafaNmap/AutoPwn-AI" target="_blank" rel="noopener noreferrer">GitHub Repository</a></li>
+            <li><a href="https://github.com/AshrafMostafaNmap/AutoPwn-AI/releases" target="_blank" rel="noopener noreferrer">Releases &amp; GHCR</a></li>
+            <li><a href="https://github.com/AshrafMostafaNmap/AutoPwn-AI/blob/main/design/README.md" target="_blank" rel="noopener noreferrer">Dashboard Design Tokens</a></li>
+            <li><a href="https://github.com/AshrafMostafaNmap/AutoPwn-AI/blob/main/docs/architecture/DECISIONS.md" target="_blank" rel="noopener noreferrer">Architecture Decisions (G1–G98)</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4>Security &amp; Legal</h4>
+          <ul>
+            <li><a href="https://github.com/AshrafMostafaNmap/AutoPwn-AI/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">Security Policy</a></li>
+            <li><a href="https://github.com/AshrafMostafaNmap/AutoPwn-AI/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a></li>
+            <li><a href="https://github.com/AshrafMostafaNmap/AutoPwn-AI/blob/main/THIRD_PARTY.md" target="_blank" rel="noopener noreferrer">Third-Party Notices</a></li>
+            <li><a href="https://github.com/AshrafMostafaNmap/AutoPwn-AI/actions" target="_blank" rel="noopener noreferrer">CI &amp; E2E Status</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>AutoPwn-AI · Open-source under the MIT License.</span>
+        <span>Built for authorized security education &amp; defensive validation.</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Native Lightbox Dialog -->
+  <dialog class="lightbox" id="preview-lightbox" aria-label="Full-size preview">
+    <div class="lightbox-bar">
+      <span class="lightbox-caption" id="lightbox-caption">Dashboard Preview</span>
+      <button type="button" class="btn btn-secondary btn-sm" id="close-lightbox">Close</button>
+    </div>
+    <div class="lightbox-body" id="lightbox-body" data-surface="dark">
+      <img id="lightbox-img" src="./assets/overview-dark.png" alt="Expanded dashboard preview">
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

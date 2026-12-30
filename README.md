@@ -8,6 +8,7 @@
 <p align="center"><strong>Review security findings, manage lab access, and trace decisions back to the evidence.</strong></p>
 
 <p align="center">
+  <a href="https://ashrafmostafanmap.github.io/AutoPwn-AI/"><img alt="Project Website" src="https://img.shields.io/badge/Website-Live-126b32?labelColor=252b28"></a>
   <a href="https://github.com/AshrafMostafaNmap/AutoPwn-AI/actions/workflows/ci.yml"><img alt="CI on main" src="https://img.shields.io/github/actions/workflow/status/AshrafMostafaNmap/AutoPwn-AI/ci.yml?branch=main&amp;label=CI&amp;logo=githubactions&amp;logoColor=white&amp;labelColor=252b28"></a>
   <a href="https://github.com/AshrafMostafaNmap/AutoPwn-AI/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/AshrafMostafaNmap/AutoPwn-AI?label=release&amp;labelColor=252b28&amp;color=126b32"></a>
   <a href="https://github.com/AshrafMostafaNmap/AutoPwn-AI/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/AshrafMostafaNmap/AutoPwn-AI?style=flat&amp;logo=github&amp;labelColor=252b28&amp;color=126b32"></a>
@@ -15,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="#overview">Overview</a> · <a href="#features">Features</a> · <a href="#demo">Demo</a> · <a href="#architecture">Architecture</a> · <a href="#tech-stack">Tech Stack</a> · <a href="#quick-start">Quick Start</a> · <a href="#license">License</a>
+  <a href="https://ashrafmostafanmap.github.io/AutoPwn-AI/">Website</a> · <a href="#overview">Overview</a> · <a href="#features">Features</a> · <a href="#demo">Demo</a> · <a href="#architecture">Architecture</a> · <a href="#tech-stack">Tech Stack</a> · <a href="#quick-start">Quick Start</a> · <a href="#license">License</a>
 </p>
 
 ## Overview

@@ -457,3 +457,32 @@ def test_compose_memory_reservations_allocator_tuning_and_elastic_overlay():
         total_mb += int(limit[:-1])
     assert total_mb == 9472 and total_mb <= 10240
     assert ov_services["worker"]["environment"] == {"GOMEMLIMIT": "1600MiB"}
+
+
+def test_github_pages_workflow_pins_shas_and_website_assets_are_intact():
+    wf_path = ROOT / ".github" / "workflows" / "pages.yml"
+    assert wf_path.is_file(), ".github/workflows/pages.yml must exist"
+    text = wf_path.read_text(encoding="utf-8")
+    uses = re.findall(r"uses:\s*([^\s#]+)", text)
+    assert uses, "pages.yml must use GitHub Actions"
+    for ref in uses:
+        assert re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40}", ref), f"unpinned action: {ref}"
+    assert any(u.startswith("actions/configure-pages@") for u in uses)
+    assert any(u.startswith("actions/upload-pages-artifact@") for u in uses)
+    assert any(u.startswith("actions/deploy-pages@") for u in uses)
+
+    cfg = yaml.safe_load(text)
+    triggers = cfg.get("on") or cfg.get(True) or {}
+    assert "push" in triggers and "workflow_dispatch" in triggers
+
+    site_dir = ROOT / "website"
+    html = (site_dir / "index.html").read_text(encoding="utf-8")
+    css = (site_dir / "styles.css").read_text(encoding="utf-8")
+    js = (site_dir / "app.js").read_text(encoding="utf-8")
+    assert (site_dir / ".nojekyll").is_file()
+    css_no_comments = re.sub(r"/\*.*?\*/", "", css, flags=re.S).lower()
+    assert "#000000" not in css_no_comments and "#000;" not in css_no_comments
+    assert "AutoPwn-AI" in html and "install.sh" in js
+    for rel in re.findall(r'["\'](\./assets/[^"\']+)["\']', html + "\n" + js):
+        assert (site_dir / rel.removeprefix("./")).is_file(), f"missing website asset: {rel}"
+

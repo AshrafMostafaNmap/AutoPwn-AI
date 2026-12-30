@@ -32,6 +32,7 @@ dashboard/playwright-report
 tests
 docs
 design
+website
 deploy/lab
 deploy/openvas
 docs.md
