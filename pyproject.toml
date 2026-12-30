@@ -13,7 +13,7 @@ dependencies = [
     "cryptography>=50.0.2,<=50.0.2",  # TLS certificate, secrets vault (mitmproxy 12.x requires <=50.0.2)
     "fastapi>=0.168.5",
     "httpx>=0.27",
-    "jsonschema>=4.18",               # tool arguments
+    "jsonschema>=4.26.0",               # tool arguments
     "litellm>=1.115.1,<2.0",          # agent only, imported lazily
     "mcp>=2.4.1,<3.0",
     "Pillow>=13.0.0",                 # image handling / multimodal vision
