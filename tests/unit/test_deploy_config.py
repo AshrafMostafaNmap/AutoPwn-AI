@@ -270,6 +270,22 @@ def test_release_workflow_pins_shas_and_builds_multiarch_images():
     assert "attest-build-provenance" in text
 
 
+def test_installer_e2e_workflow_pins_shas_and_verifies_one_command_install():
+    wf_path = ROOT / ".github" / "workflows" / "installer-e2e.yml"
+    assert wf_path.is_file(), ".github/workflows/installer-e2e.yml must exist"
+    text = wf_path.read_text(encoding="utf-8")
+    uses = re.findall(r"uses:\s*([^\s#]+)", text)
+    assert uses, "installer-e2e.yml must use GitHub Actions"
+    for ref in uses:
+        assert re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40}", ref), f"unpinned action: {ref}"
+    cfg = yaml.safe_load(text)
+    triggers = cfg.get("on") or cfg.get(True) or {}
+    assert "workflow_dispatch" in triggers and "pull_request" in triggers
+    assert "doctor --isolation" in text
+    assert "uninstall --purge --yes" in text
+    assert "raw.githubusercontent.com" in text
+
+
 def test_dockerfile_and_compose_support_debian_mirror():
     df = (DEPLOY_SERVER / "Dockerfile").read_text(encoding="utf-8")
     assert "ARG DEBIAN_MIRROR=" in df
