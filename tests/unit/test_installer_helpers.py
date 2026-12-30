@@ -290,7 +290,7 @@ def test_pack_release_rejects_incomplete_offline_image_set(tmp_path: Path):
     assert res.returncode != 0
     assert "incomplete offline image set" in res.stderr
     assert "autopwn-server:latest" in res.stderr
-    assert not (out_dir / "images.tar.gz").exists()
+    assert not out_dir.exists()
     assert not (out_dir / "SHA256SUMS").exists()
 
 

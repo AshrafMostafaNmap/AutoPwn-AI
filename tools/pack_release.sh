@@ -40,20 +40,9 @@ case "$PROFILE" in
   university|team|core) ;;
   *) echo "unknown profile '$PROFILE' (expected university, team, or core)" >&2; exit 2 ;;
 esac
-mkdir -p "$OUT_DIR"
-OUT_ABS="$(cd "$OUT_DIR" && pwd)"
 
-if [ -n "$(git -C "$ROOT" status --porcelain)" ]; then
-  echo "[warn] working tree has uncommitted changes; autopwn.bundle only captures HEAD" >&2
-fi
-
-echo ">>> Creating git bundle..."
-git -C "$ROOT" bundle create "$OUT_ABS/autopwn.bundle" HEAD
-cp "$ROOT/deploy/server/install.sh" "$OUT_ABS/install.sh"
-chmod +x "$OUT_ABS/install.sh"
-
-FILES=(autopwn.bundle install.sh README-INSTALL.txt)
-
+DOCKER="docker"
+PRESENT=()
 if [ "$NO_IMAGES" = 0 ]; then
   if docker info >/dev/null 2>&1; then DOCKER="docker"; else DOCKER="sudo docker"; fi
   REQUIRED=(
@@ -70,7 +59,6 @@ if [ "$NO_IMAGES" = 0 ]; then
     REQUIRED+=("autopwn-lab:v1" "bkimminich/juice-shop:v18.0.0")
   fi
 
-  PRESENT=()
   MISSING=()
   for img in "${REQUIRED[@]}"; do
     if $DOCKER image inspect "$img" >/dev/null 2>&1; then
@@ -86,6 +74,23 @@ if [ "$NO_IMAGES" = 0 ]; then
     exit 1
   fi
   [ "${#PRESENT[@]}" -gt 0 ] || { echo "no local AutoPwn Docker images found; build first or pass --no-images" >&2; exit 1; }
+fi
+
+mkdir -p "$OUT_DIR"
+OUT_ABS="$(cd "$OUT_DIR" && pwd)"
+
+if [ -n "$(git -C "$ROOT" status --porcelain)" ]; then
+  echo "[warn] working tree has uncommitted changes; autopwn.bundle only captures HEAD" >&2
+fi
+
+echo ">>> Creating git bundle..."
+git -C "$ROOT" bundle create "$OUT_ABS/autopwn.bundle" HEAD
+cp "$ROOT/deploy/server/install.sh" "$OUT_ABS/install.sh"
+chmod +x "$OUT_ABS/install.sh"
+
+FILES=(autopwn.bundle install.sh README-INSTALL.txt)
+
+if [ "$NO_IMAGES" = 0 ]; then
   echo ">>> Exporting ${#PRESENT[@]} Docker images (profile=${PROFILE}) to images.tar.gz: ${PRESENT[*]}"
   $DOCKER save "${PRESENT[@]}" | gzip -1 > "$OUT_ABS/images.tar.gz"
   printf '%s\n' "${PRESENT[@]}" > "$OUT_ABS/IMAGES.txt"
