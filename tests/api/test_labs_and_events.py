@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+from contextlib import asynccontextmanager
+from threading import Event
 
 import pytest
 from starlette.websockets import WebSocketDisconnect
@@ -244,7 +246,7 @@ def test_labs_listing_and_technical_report_avoid_n_plus_1_and_skills_single_scan
     assert calls == 1
 
 
-def test_websocket_rejects_cross_origin_and_null_origin_and_csp_blocks_objects(client):
+def test_websocket_rejects_cross_origin_and_null_origin_and_csp_blocks_objects(client, app, monkeypatch):
     # Cross-origin WS handshake -> rejected (CSWSH defense)
     c = client("ana")
     with pytest.raises(WebSocketDisconnect) as exc_evil:
@@ -257,10 +259,22 @@ def test_websocket_rejects_cross_origin_and_null_origin_and_csp_blocks_objects(c
             pass
     assert exc_null.value.code == 4403
 
-    # Matching same-origin WS handshake -> allowed
+    # Let the server unsubscribe before TestClient cancels the WebSocket task on exit.
+    unsubscribed = Event()
+    listen = app.state.hub.listen
+
+    @asynccontextmanager
+    async def tracked_listener():
+        async with listen() as queue:
+            yield queue
+        unsubscribed.set()
+
+    monkeypatch.setattr(app.state.hub, "listen", tracked_listener)
     with c.websocket_connect("/api/events?lab_id=web", headers={"Origin": "http://testserver"}) as ws:
         ws.send_text(c.headers["Authorization"].removeprefix("Bearer "))
         assert json.loads(ws.receive_text()) == {"kind": "ready"}
+        ws.close()
+        assert unsubscribed.wait(timeout=5), "WebSocket listener did not unsubscribe"
 
     # CSP header includes object-src 'none'
     resp = c.get("/api/labs/web")

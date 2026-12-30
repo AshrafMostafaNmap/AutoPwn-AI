@@ -91,7 +91,7 @@ describe("Chat Q4 read-only historical mode, orphan rollback, and Inspector Cont
     expect(screen.queryByRole("button", { name: "Change plan" })).toBeNull();
 
     // Header Plan button still opens the side-panel Plan tab in read-only mode
-    fireEvent.click(screen.getByRole("button", { name: /Plan\s+Rev 1/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Plan\s*Rev 1\s*Needs approval$/i }));
     await waitFor(() => expect(screen.getByRole("tab", { name: "Plan" }).getAttribute("aria-selected")).toBe("true"));
     expect(screen.getByText("Old plan")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Approve plan" })).toBeNull();

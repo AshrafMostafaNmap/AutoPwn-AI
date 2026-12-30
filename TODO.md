@@ -16,7 +16,6 @@ Tracks completed hardening milestones and optional future enhancements.
 
 - [ ] **Verify end-to-end live multimodal vision against a funded vision-capable model:** Confirm `Composer` dynamic `supports_vision` gating, user screenshot interpretation, and agent `BinaryImage` consumption end-to-end on live provider traffic.
 - [ ] **Expose `vision: bool | None` override in `ModelConfig` / `Models` UI:** Allow administrators to override `supports_vision` explicitly per custom Ollama/vLLM/OpenRouter model in `llm.json`.
-- [ ] **Evaluate `jsdom` major upgrade (`dashboard/package.json`):** Runtime production dependencies have `0` vulnerabilities (`npm audit --omit=dev --audit-level=high`); upgrading test-only `jsdom@26` → `jsdom@31` resolves dev-only `parse5` advisories once Vitest compatibility is validated.
 - [ ] **Run `tools/agent_eval.py --suite live-range`:** Opt-in live cyber-range benchmark (`--confirm-range --max-tokens <budget>`) against `deploy/lab/ground_truth.json`.
 - [ ] **Optional read-only external static CDN allowlist (`ProxyGate`):** Decide whether to allow read-only `GET` requests to static icon/font CDNs under `proxy-egress` (`ADR G98`); strict `lab.scope`-only remains the safe default.
 - [ ] **Harden `audit_events` against `TRUNCATE`:** Consider adding a `BEFORE TRUNCATE` statement-level trigger in a future ADR-approved forward migration (`0004_*`).

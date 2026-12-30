@@ -70,7 +70,7 @@ jobs:
           cache-dependency-path: dashboard/package-lock.json
       - run: npm ci
       - run: npm run gate
-      - run: npm audit --omit=dev --audit-level=high
+      - run: npm audit --audit-level=high
 
   deploy:
     runs-on: ubuntu-latest
