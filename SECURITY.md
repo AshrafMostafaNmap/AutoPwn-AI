@@ -11,11 +11,13 @@ isolated browser still routes through `ProxyGate` (`mitmproxy`), which enforces 
 `metadata.google.internal`), loopback (`127.0.0.0/8`, `::1`), unspecified (`0.0.0.0/8`, `::`),
 and IPv6 link-local (`fe80::/10`) addresses including IPv4-mapped IPv6 (`::ffff:*`) forms.
 
-By design it has no exploitation, exfiltration or denial-of-service capability. Scope is
-checked on resolved IP addresses before any network traffic, every action goes through one
-policy check (`Policy.check`) and centralized permission resolution (`effective_permissions`),
-and every change is recorded in a hash-chained (tamper-evident) `audit_events` trail hardened
-with non-owner `REVOKE` and a `BEFORE UPDATE OR DELETE` trigger (`0003_user_permission_overrides.py`).
+By design it has no exploitation, exfiltration or denial-of-service capability. Target-touching
+operations check scope on resolved IP addresses via `Policy.check` before network traffic,
+account and capability authorization runs through `effective_permissions`, and recorded
+security-relevant operations are appended to a hash-chained (tamper-evident) `audit_events`
+trail hardened for non-owner database roles via `REVOKE` and a `BEFORE UPDATE OR DELETE`
+trigger (`0003_user_permission_overrides.py`). Table-level `TRUNCATE` hardening and database
+superuser controls remain deployment/host responsibilities outside those triggers.
 
 ## Runtime isolation & keys
 
@@ -25,9 +27,11 @@ with non-owner `REVOKE` and a `BEFORE UPDATE OR DELETE` trigger (`0003_user_perm
 - **Least-privilege worker:** `worker` drops via `setpriv` to `uid/gid 10001` with ambient
   `CAP_NET_RAW`/`CAP_NET_ADMIN` only (bounding set stripped via `--bounding-set=-all,+net_raw,+net_admin`),
   `no-new-privileges:true`, and `HOME=/data` / `XDG_CONFIG_HOME=/data/.config`.
-- **Browser isolation:** `browser` and `browser-worker` stay strictly inside `agent_net`
-  (`internal: true`, zero DB/Redis, zero direct internet). `browser` runs with `init: true`
-  to reap exited Chromium child processes.
+- **Browser vs. browser-worker isolation:** Only `browser` (Playwright Chromium) is confined
+  strictly to `agent_net` (`internal: true`, zero DB/Redis, zero direct internet, `init: true`
+  to reap exited Chromium child processes). `browser-worker` connects to both `agent_net` and
+  `backend` and receives PostgreSQL/Redis configuration to consume the `browser` Celery queue
+  and persist flow/artifact metadata; it has no `egress` or `lab` network attachment.
 - **Image upload CDR:** User image attachments (PNG/JPEG/WEBP, `<=5 MB`, `<=4`/msg) are validated
   by magic bytes and pixel-re-encoded via `Pillow>=13` to strip EXIF/XMP/polyglots. SVG/HTML are
   rejected; `?download=1` serves `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`,
@@ -36,8 +40,11 @@ with non-owner `REVOKE` and a `BEFORE UPDATE OR DELETE` trigger (`0003_user_perm
   placeholders (benign short preference cookies like `language=en` are excluded to avoid corrupting
   URLs/text). Tool output is wrapped in randomized `envelope` frames and treated as untrusted data.
 - **Tenant & historical isolation:** Each user's chat sessions, tool runs, traffic and results are
-  isolated from other users. `viewer` is strictly read-only across all mutations (`400` on mutating
-  overrides). Removed lab members keep owner-only read-only access to historical sessions (`G95`).
+  isolated from other users. New student memberships default to an empty target slice
+  (`student_slice_policy: "isolated"`, read-only until a supervisor or admin assigns targets).
+  `viewer` is read-only across all lab and platform mutations (`400` on mutating overrides; own
+  password rotation remains self-service). Removed lab members keep owner-only read-only access
+  to historical sessions (`G95`).
 
 ## Reporting a vulnerability
 

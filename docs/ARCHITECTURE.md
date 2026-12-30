@@ -1,6 +1,6 @@
 # AutoPwn-AI Architecture Overview
 
-AutoPwn-AI combines an **automated 9-stage penetration-testing pipeline** (fully functional without any LLM) with a **chat-first AI agent**, **isolated Pro-CDP browser & Burp-style `ProxyGate`**, **bidirectional multimodal vision**, and **granular RBAC** across a strict layered architecture.
+AutoPwn-AI combines an **automated 8-stage penetration-testing pipeline** (plus a separate reporting service, all functional without any LLM) with a **chat-first AI agent**, **isolated Pro-CDP browser & Burp-style `ProxyGate`**, **bidirectional multimodal vision**, and **granular RBAC** across a strict layered architecture.
 
 ---
 
@@ -14,12 +14,12 @@ services                                      (auth, RBAC, Policy.check, plans, 
 pipeline | db                                 (8-stage scan orchestrator | 30-table SQLAlchemy + Alembic)
 adapters                                      (worker-only scanner wrappers: nmap, nuclei, httpx, katana, ffuf, tlsx...)
 vulndb | llm                                  (offline NVD/KEV/EPSS SQLite | lazy LiteLLM + failover + discovery)
-domain                                        (pure computation, zero I/O, zero autopwn imports)
+domain                                        (pure computation, zero internal autopwn imports; fingerprint loads bundled JSON data)
 ```
 
-Key architectural invariants verified continuously by CI:
-- `autopwn.domain` performs **zero I/O** and imports nothing from `autopwn`.
-- `autopwn.api` never imports `autopwn.db`, `sqlalchemy`, or `litellm`, never calls an LLM provider, and never returns or logs provider keys.
+Key architectural invariants enforced by `.importlinter` in `./tools/gate.sh` and CI (on `main` pushes and pull requests):
+- `autopwn.domain` forbids listed I/O libraries (`sqlalchemy`, `httpx`, `redis`, `celery`, `fastapi`, `litellm`, `socket`, `subprocess`) and internal `autopwn` imports (`domain/fingerprint.py` reads bundled static package data).
+- `autopwn.api` forbids direct imports of `autopwn.db`, `sqlalchemy`, or `litellm` (`allow_indirect_imports = True`), never calls an LLM provider, and never returns or logs provider keys.
 - Only `autopwn.worker` imports `autopwn.pipeline` and `autopwn.adapters`.
 - `autopwn.settings` (`AUTOPWN_*` environment variables) is the single configuration source.
 
@@ -47,4 +47,4 @@ Key architectural invariants verified continuously by CI:
 - **Granular RBAC (`access.MATRIX` + `permissions.effective_permissions`):** 48 actions including 8 `tools.*` capabilities, full superuser `admin` (`G93`), strict read-only `viewer`, and Q4 removed-member owner-only historical read-only access (`G95`).
 - **Agent execution contract (`R15`, `G96`, `G97`):** `plan → execute → validate` modes enforced server-side; approved plan tasks pin tools, targets, and call budgets; two-tier `MAX_ACTIVE=18` + `activate_tools`; untrusted tool output framed with randomized nonces (`envelope`); sensitive headers/cookies vaulted as `«secret:...»` placeholders; Pillow CDR pixel re-encoding for user image uploads.
 
-For full design decision history (`G1`–`G98`), see [docs/architecture/DECISIONS.md](architecture/DECISIONS.md).
+For the curated design decision index (`G1`–`G98`), see [docs/architecture/DECISIONS.md](architecture/DECISIONS.md).

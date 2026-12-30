@@ -14,9 +14,9 @@
 | **M6** | **Content-addressed files:** Evidence payloads, artifacts, and HTTP flow bodies live on disk (`<sha[:2]>/<sha>`); PostgreSQL stores hashes, metadata, and structured summaries. |
 | **M7** | **Password-only authentication (`G5`/`G6`):** All roles authenticate with username + password (Argon2id, >= 12 chars); legacy PINs are removed. |
 | **M8** | **Versioned fingerprints (`v1:`):** Deterministic SHA-256 over `(asset_key, port, protocol, rule_key)` using a data-driven correlation map. |
-| **M9** | **No `intel_indicators` table (`G44`):** Focus remains on the 9-stage pipeline + agent. |
+| **M9** | **No `intel_indicators` table (`G44`):** Focus remains on the 8-stage scan pipeline (plus separate reporting service) and chat-first agent. |
 | **M10** | **Strict `owner_id` isolation:** Every user-owned table filters by `owner_id` on student queries. |
-| **M11** | **JSON task plan in `agent_sessions.plan`:** Read/written atomically under row lock (`SELECT ... FOR UPDATE`); approved revisions are archived in `audit_events`. |
+| **M11** | **JSON task plan in `agent_sessions.plan`:** Read/written atomically under row lock (`SELECT ... FOR UPDATE`); plan proposal and approval events in `audit_events` record session, revision number, kind, and auto-approval policy metadata (the current plan body lives on `agent_sessions.plan` rather than duplicating full task text per revision in `audit_events`). |
 | **M12** | **Structured working memory in `agent_sessions.memory` (`G81`):** Tracks endpoint inventory, open hypotheses, tried/failed actions, activated tools, and archive timestamps under the same session lock. |
 
 ## 2. Table Catalog (30 Tables)
@@ -28,12 +28,12 @@
 | `sessions` | `id, user_id, refresh_hash, ip, user_agent, created_at, last_seen_at, revoked_at` | Access token 10 min; refresh 12 h; idle timeout 15 min. |
 | `lockouts` | `username (pk), failures, locked_until` | Per-username brute-force lockout. |
 | `api_tokens` | `id, user_id, name, token_hash, scopes, created_at, last_used_at, revoked_at` | Personal Access Tokens for MCP (`:8444`); displayed once. |
-| `user_permission_overrides` | `user_id, lab_id, permission_key, allow, reason, updated_by, updated_at` | Table #30 (`0003_*`, `G93`/`G97`): per-user grants/revokes including `tools.*`; never grants mutations to `viewer`. |
+| `user_permission_overrides` | `user_id, action (composite pk), effect (allow\|deny), reason, granted_by, granted_at, expires_at` | Table #30 (`0003_*`, `G93`/`G97`): **account-wide** per-user grants/denies (no `lab_id` column) including `tools.*`; never grants lab membership, never grants mutations to `viewer`, and never bypasses student empty-slice read-only bounds. Per-lab student toggles live in `lab_access.permissions`. |
 
 ### Labs & Governance (3 tables)
 | Table | Key Columns | Notes |
 |---|---|---|
-| `labs` | `id, name, owner_id, scope (JSON), roe (JSON incl. autonomy_mode & auto_approve_intrusive), exposure (isolated\|internal\|internet\|null), window (JSON), hosts (JSON), authorization (JSON), locked, created_at` | Only `admin` configures `scope`, `roe`, `authorization`, `window`, and `hosts` (`G10`). |
+| `labs` | `id, name, owner_id, scope (JSON), roe (JSON incl. autonomy_mode, auto_approve_intrusive, student_slice_policy), exposure (isolated\|internal\|internet\|null), window (JSON), hosts (JSON), authorization (JSON), locked, created_at` | Only `admin` configures `scope`, `roe`, `authorization`, `window`, and `hosts` (`G10`). `student_slice_policy` defaults to `"isolated"` (empty slice until assigned). |
 | `lab_access` | `lab_id, user_id, access (owner\|supervisor\|viewer\|student), permissions (JSON), slice (JSON), added_by, added_at` | Composite PK `(lab_id, user_id)`. Student `permissions` never exceed lab `roe`. |
 | `lab_requests` | `lab_id, user_id, status (pending\|approved\|rejected), note, requested_at, decided_by, decided_at` | Table #29 (`0002_*`, `G92`): join request grants zero access until approved into `lab_access`. |
 
@@ -65,13 +65,13 @@
 |---|---|---|
 | `agent_sessions` | `id, lab_id, owner_id, title, model_id, mode (plan\|execute\|validate), plan (JSON), plan_rev, approved_rev, plan_approved_at, memory (JSON), status, created_at, last_active_at` | Holds conversation metadata, locked task plan, and working memory. Zero proxy secrets stored (derived via HMAC). |
 | `agent_messages` | `id, session_id, role, content, tool_calls (JSON), attachments (JSON), tokens_in, tokens_out, created_at` | `attachments` stores artifact refs for CDR-sanitized multimodal images (`G97`). |
-| `tool_runs` | `id, lab_id, owner_id, session_id, task_ref, tool, args (JSON), klass (read\|touch\|intrusive), status, queue, approval_id, result_ref, error, created_at, started_at, finished_at` | Every target-touching run links to its approved `task_ref`. |
+| `tool_runs` | `id, lab_id, owner_id, session_id, task_ref, tool, args (JSON), klass (read\|session\|touch\|intrusive), status, queue, approval_id, result_ref, error, created_at, started_at, finished_at` | Every target-touching run links to its approved `task_ref`. |
 | `http_flows` | `id, lab_id, owner_id, session_id, tool_run_id, ts, method, url, host, ip, status, req_headers, resp_headers, req_body_ref, resp_body_ref, content_type, duration_ms, verdict (allowed\|denied), reason, meta (JSON)` | Recorded by `ProxyGate`; `meta` captures CDP initiator, context name, and console/CSP telemetry. |
 
 ### Operations, Audit & Reporting (7 tables)
 | Table | Key Columns | Notes |
 |---|---|---|
-| `audit_events` | `seq (pk), ts, actor, actor_type, lab_id, session_id, ip, action, data (JSON), prev, hash` | SHA-256 hash-chained; immutable via `0003_*` `REVOKE` + trigger (`G23`/`G93`). |
+| `audit_events` | `seq (pk), ts, actor, actor_type, lab_id, session_id, ip, action, data (JSON), prev, hash` | SHA-256 hash-chained; protected for non-owner roles via `0003_*` `REVOKE` + `BEFORE UPDATE OR DELETE` trigger (`G23`/`G93`). Hardening against `TRUNCATE` requires a separate ADR-approved forward migration (`0004_*`). |
 | `audit_head` | `id=1, seq, hash` | Serializes concurrent hash-chain writes via row lock. |
 | `alerts` | `id, lab_id, kind, severity, message, created_at, acked_by, acked_at` | `finding_high`, `regression`, `scan_failed`, `schedule_skipped`, `approval_requested`. |
 | `events` | `id, lab_id, kind, data, created_at` | Event stream replay backing real-time WebSocket updates. |

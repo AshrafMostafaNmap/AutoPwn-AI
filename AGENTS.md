@@ -4,15 +4,15 @@ Mirrors `CLAUDE.md` invariants for every AI coding session. Read `docs/ARCHITECT
 
 ## Actual Stack
 
-- **Backend:** Python 3.12+ (runtime `python:3.13-slim-bookworm`), FastAPI, SQLAlchemy 2.0, Alembic, Celery, Redis 7.4.11, PostgreSQL 16.16, mitmproxy 12.x, Playwright 1.66.x remote + CDP (Pro-CDP & `browser_intercept`), `pydantic-ai-slim` v2 (`2.84.0`), `mcp` SDK v2 (`mcp.server.Server`), `Pillow>=13`.
-- **Frontend:** React 19 + TypeScript + Vite 8.4.6 SPA (`dashboard/`), React Router 7.18.8, `@fontsource-variable/geist`, `@fontsource-variable/geist-mono`, `openapi-fetch`, `eslint-plugin-jsx-a11y`.
+- **Backend:** Python `>=3.12` (Docker runtime `python:3.13-slim-bookworm`), FastAPI, SQLAlchemy `>=2.0.59`, Alembic, Celery, Redis `7.4.11`, PostgreSQL `16.16`, mitmproxy `>=12.3.2,<13`, Playwright `1.66.1` remote + CDP (Pro-CDP & `browser_intercept`), `pydantic-ai-slim>=2.84.0,<3.0`, `mcp>=2.4.1,<3.0` (`mcp.server.Server`), `Pillow>=13.0.0` (exact constraints live in `pyproject.toml` and `deploy/server/Dockerfile`).
+- **Frontend:** React 19 + TypeScript + Vite SPA (`dashboard/`), React Router 7, `@fontsource-variable/geist`, `@fontsource-variable/geist-mono`, `openapi-fetch`, `eslint-plugin-jsx-a11y` (exact pins live in `dashboard/package.json` and `package-lock.json`).
 - **Excluded patterns:** Never apply Prisma, Next.js (`'use client'`, RSC, Server Actions), or Tailwind rules.
 
 ## Non-Negotiable Invariants
 
 1. **Layer Contracts (`.importlinter` — 5/5 KEPT):**
-   - `domain` does zero I/O and imports nothing from `autopwn`.
-   - `api` never imports `autopwn.db`, `sqlalchemy`, or `litellm`, never calls an LLM provider, and never returns or logs provider keys.
+   - `domain` forbids internal `autopwn` imports and external I/O libraries (`domain/fingerprint.py` reads bundled static package JSON).
+   - `api` forbids direct imports of `autopwn.db`, `sqlalchemy`, or `litellm` (`allow_indirect_imports = True`), never calls an LLM provider, and never returns or logs provider keys.
    - Only `worker` imports `autopwn.pipeline` and `autopwn.adapters`.
    - `api | worker | agent | mcp | proxy | browser` are independent siblings; `launcher` sits above them.
    - `autopwn/settings.py` is the single settings source (`AUTOPWN_*` env vars, no `config.toml`).

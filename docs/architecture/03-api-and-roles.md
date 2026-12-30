@@ -8,10 +8,10 @@ All users sign in via the single unified `POST /api/auth/login` endpoint (`G5`/`
 
 | Role (`users.role`) | Who | Default Scope |
 |---|---|---|
-| **admin** | Platform administrator | Full superuser access across all labs, users, models, system health, and chat agent (`G93`). |
-| **supervisor** | Instructor / team lead | Manages assigned labs, students, slices, approvals, findings, reports, and chat agent. |
-| **viewer** | Auditor / stakeholder | Strictly **read-only** on assigned labs; zero mutations (`400` on mutating permission overrides); no chat agent. |
-| **student** | Trainee / scoped operator | Scoped strictly to `lab ∩ slice` and granted capabilities; temporary password forced to rotate on first login. |
+| **admin** | Platform administrator | Full superuser access across all labs, users, staff/student memberships, models, system health, and chat agent (`G93`). |
+| **supervisor** | Instructor / team lead | Manages assigned labs' students (staff lab membership requires `admin` by default), slices, approvals, findings, reports, and chat agent. |
+| **viewer** | Auditor / stakeholder | Read-only on assigned labs (can read reports and alerts, cannot create reports or acknowledge alerts; `400` on mutating overrides; own password change remains self-service); no chat agent. |
+| **student** | Trainee / scoped operator | Scoped strictly to `lab ∩ slice` and granted capabilities; new memberships default to an empty read-only slice (`student_slice_policy: "isolated"`) until assigned; no default audit access; temporary password forced to rotate on first login. |
 
 ## 2. RBAC Capability Matrix
 
@@ -25,7 +25,8 @@ All users sign in via the single unified `POST /api/auth/login` endpoint (`G5`/`
 | Reset student password (only if all student memberships belong to supervisor's labs) | ● | ○ | — | — |
 | Create / delete labs | ● | — | — | — |
 | Configure `scope`, `roe`, `authorization`, `window`, `hosts`, `exposure` | ● | — | — | — |
-| Manage lab students, permissions & target slices | ● | ○ | — | — |
+| Manage lab students, permissions & target slices (individual & bulk CSV) | ● | ○ | — | — |
+| Manage lab staff (`supervisor` / `viewer` lab membership) | ● | — | — | — |
 | Browse lab catalog & submit join request | — | — | — | ● |
 | Approve / reject lab join requests (`lab_requests`) | ● | — | — | — |
 | Edit asset criticality | ● | ○ | — | — |
@@ -36,19 +37,21 @@ All users sign in via the single unified `POST /api/auth/login` endpoint (`G5`/`
 | Download raw evidence | ● | ○ | 👁 | — (summary + own tool output) |
 | Mark `false_positive` / `risk_accepted` / `signoff` | ● | ○ | — | — |
 | Record remediation & trigger retest | ● | ○ | — | ◐ (own) |
-| Generate & download reports / SARIF / ATT&CK / IOCs | ● | ○ | 👁 | ◐ (own) |
-| Chat agent (`plan` / `execute` / `validate`) | ● (`G93`) | ○ | — | ◐ (`ai`) |
+| Generate reports (`POST /labs/{id}/reports`) | ● | ○ | — | ◐ (own) |
+| Read & download reports / SARIF / ATT&CK / IOCs | ● | ○ | 👁 | ◐ (own) |
+| Chat agent (`plan` / `execute` / `validate`) | ● (`G93`) | ○ | — | ◐ (`ai` + non-empty slice) |
 | Approve plan / skip task | own session | own session | — | own session |
 | Personal Access Tokens (MCP `:8444`) | ● | ○ | — | ◐ (`ai`) |
 | View & verify audit hash-chain | ● | ○ | 👁 | — |
-| View / acknowledge alerts | ● | ○ | 👁 | — |
+| View alerts | ● | ○ | 👁 | — |
+| Acknowledge alerts (`POST /alerts/{id}/ack`) | ● | ○ | — | — |
 | System health & LLM Models/Keys/Budgets | ● | — | — | — |
 | Change own password | ✔ | ✔ | ✔ | ✔ |
 
 ### Core Authorization Rules
-- Unauthorized or foreign resources return **`404`** (never leaking existence).
-- Granular per-user overrides (`user_permission_overrides`, `G93`) and 8 `tools.*` capabilities (`G97`) refine effective permissions via `services.permissions.effective_permissions()`; **`viewer` can never be granted any mutation**.
-- **Removed lab members (`G95`):** Historical agent sessions and artifacts remain accessible to their original owner in strict **read-only** mode (`.ro-banner`), with zero ability to send messages or run tools.
+- **Distinct HTTP error statuses:** unauthenticated or expired sessions return **`401`**; authenticated callers lacking a permission, blocked by policy, or awaiting a student slice (`code: "no_slice_assigned"`) return **`403`**; unknown or foreign labs/resources return **`404`** (preventing existence leakage).
+- Granular per-user overrides (`user_permission_overrides`, `G93`) are **account-wide** (keyed by `(user_id, action)`) and refine effective permissions alongside 8 `tools.*` capabilities (`G97`) via `services.permissions.effective_permissions()`. **`viewer` can never be granted any mutation**, and overrides never grant lab membership or bypass empty-slice read-only protection.
+- **Removed lab members (`G95`) & unassigned students (`F01`):** Removed members keep owner-only read-only historical session/artifact access (`read_only_reason: "removed_from_lab"`), and students whose effective slice `(slice ∩ in_scope) \ out_of_scope` is empty stay read-only in that lab (`read_only_reason: "no_slice_assigned"`) until assigned targets.
 
 ## 3. Chat-First Dashboard Architecture
 
@@ -75,27 +78,31 @@ All users sign in via the single unified `POST /api/auth/login` endpoint (`G5`/`
 
 ## 4. REST, WebSocket & MCP API Surface (`/api`)
 
-All endpoints return JSON, use structured errors `{ "code", "message" }`, paginate with keyset cursors (`?limit=50&after=<cursor>` → `{ items, next }`), and emit OpenAPI schemas synced into `dashboard/openapi.json` and `dashboard/src/shared/api/schema.d.ts`.
+Most endpoints exchange JSON and emit structured error responses `{ "code", "message" }`. Response types and pagination vary by operation:
+- `204` mutations return empty bodies; evidence, artifact, report, and export download routes stream binary/Markdown/CSV/JSON files; `GET /audit/export` streams NDJSON; `GET /events/stream` streams Server-Sent Events (SSE).
+- Paginated collection endpoints (`users`, `assets`, `scans`, `findings`, `approvals`, `reports`, `alerts`, `audit`, `agent/sessions`, `tool-runs`, `flows`) use keyset cursors (`?limit=50&after=<cursor>` → `{ items, next }`), while single-object and bounded collection endpoints (`labs`, `members`, `catalog`, `requests`, `schedules`, `skills`, `llm/*`) return objects or arrays directly.
+- OpenAPI schemas are synced into `dashboard/openapi.json` (`tests/api/test_openapi_drift.py`) and `dashboard/src/shared/api/schema.d.ts` (`npm run schema:check`).
 
-| Group | Endpoints |
+| Group | Endpoints (126 OpenAPI operations) |
 |---|---|
 | **auth** | `POST /auth/login` · `POST /auth/refresh` · `POST /auth/logout` |
-| **me** | `GET/PATCH /me` · `POST /me/password` · `GET /me/permissions?lab_id=` · `GET/DELETE /me/sessions[/{id}]` · `GET/POST/DELETE /me/tokens[/{id}]` |
-| **users** | `GET/POST /users` · `POST /users/import` · `GET/PATCH /users/{u}` · `GET /users/{u}/permissions?lab_id=` · `PUT/DELETE /users/{u}/permissions/{action}` · `POST /users/{u}/reset-password` · `POST /users/{u}/active` · `POST /users/{u}/role` |
-| **labs** | `GET/POST /labs` · `GET/PATCH/DELETE /labs/{id}` · `PUT/DELETE /labs/{id}/authorization` · `PUT /labs/{id}/hosts` · `POST /labs/{id}/unlock` · `GET/PUT /labs/{id}/budget` |
-| **members** | `GET/POST /labs/{id}/members` · `DELETE /labs/{id}/members/{u}` · `PUT .../permissions` · `PUT .../slice` |
-| **requests** | `GET /catalog` · `POST /catalog/{id}/request` · `GET /requests` · `POST /requests/{id}/{u}/approve` · `POST /requests/{id}/{u}/reject` |
-| **assets** | `GET /labs/{id}/assets` · `PATCH /assets/{id}` |
-| **scans** | `GET /labs/{id}/scans` · `POST /scans` · `GET /scans/{id}` · `GET /scans/{id}/stages` · `POST /scans/{id}/cancel` |
-| **schedules** | `GET/POST /labs/{id}/schedules` · `PATCH/DELETE /schedules/{id}` |
-| **findings** | `GET /labs/{id}/findings` · `GET /findings/{id}` · `GET /findings/{id}/evidence/{sha256}` · `POST /findings/{id}/status` · `POST /findings/{id}/remediation` · `POST /findings/{id}/retest` · `POST /findings/{id}/signoff` |
-| **approvals** | `GET /labs/{id}/approvals` · `GET /labs/{id}/approvals/mine` · `POST /approvals/{id}/decide` · `POST /findings/{id}/validate` |
-| **reports** | `GET/POST /labs/{id}/reports` · `GET /reports/{id}/download` · purple exports (`iocs`, `attack-layer`, `sarif`) |
-| **audit & alerts** | `GET /audit` · `GET /labs/{id}/audit` · `GET /audit/verify` · `GET /audit/export` · `GET /alerts` · `POST /alerts/{id}/ack` |
-| **agent** | `GET/POST /agent/sessions` (`?historical=true`) · `GET/PATCH/DELETE /agent/sessions/{id}` · `POST .../archive` · `POST .../messages` · `POST .../attachments` · `GET .../artifacts/{sha}` (`?download=1`) · `GET .../artifacts/{sha}/json` · `GET .../plan` · `POST .../plan/approve` · `POST .../plan/reopen` · `POST .../tasks/{tid}/skip` · `POST .../resume` · `POST .../cancel` · `GET .../tool-runs` · `GET /tool-runs/{id}` · `GET .../flows` · `GET /flows/{id}` |
-| **ai & system** | `POST /findings/{id}/explain` · `POST /scans/{id}/summary` · `GET /health` · `GET /stats` |
-| **llm** | `GET /llm/config` · `GET /llm/catalog` · `POST /llm/catalog/refresh` · `PUT/DELETE /llm/models/{id}` · `PUT/DELETE /llm/keys/{NAME}` · `PUT /llm/defaults` · `POST/GET /llm/test[/{id}]` · `GET /llm/usage` · `GET /llm/available` |
-| **events & MCP** | `WS /events?lab_id=` (ref-counted per lab via `LabEventsProvider`) · `https://<host>:8444/mcp` (PAT-authenticated `mcp.server.Server`) |
+| **me** | `GET/PATCH /me` · `POST /me/password` · `GET /me/permissions?lab_id=` · `GET /me/sessions` · `DELETE /me/sessions/{session_id}` · `GET/POST /me/tokens` · `DELETE /me/tokens/{token_id}` |
+| **users** | `GET/POST /users` · `POST /users/import` · `GET/PATCH /users/{user_id}` · `GET /users/{user_id}/permissions?lab_id=` · `PUT/DELETE /users/{user_id}/permissions/{action}` · `POST /users/{user_id}/reset-password` · `POST /users/{user_id}/active` · `POST /users/{user_id}/role` |
+| **labs** | `GET/POST /labs` · `GET/PATCH/DELETE /labs/{lab_id}` · `GET /labs/{lab_id}/overview` · `PUT/DELETE /labs/{lab_id}/authorization` · `PUT /labs/{lab_id}/hosts` · `POST /labs/{lab_id}/unlock` · `GET/PUT /labs/{lab_id}/budget` |
+| **members** | `GET/POST /labs/{lab_id}/members` · `POST /labs/{lab_id}/members/import` · `POST /labs/{lab_id}/members/slices/preview` · `POST /labs/{lab_id}/members/slices/apply` · `DELETE /labs/{lab_id}/members/{user_id}` · `PUT /labs/{lab_id}/members/{user_id}/permissions` · `PUT /labs/{lab_id}/members/{user_id}/slice` |
+| **requests** | `GET /catalog` · `POST /catalog/{lab_id}/request` · `GET /requests` · `POST /requests/{lab_id}/{user_id}/approve` · `POST /requests/{lab_id}/{user_id}/reject` |
+| **assets** | `GET /labs/{lab_id}/assets` · `PATCH /assets/{asset_id}` |
+| **scans** | `GET /labs/{lab_id}/scans` · `POST /scans` · `GET /scans/{scan_id}` *(embeds stage runs)* · `POST /scans/{scan_id}/cancel` |
+| **schedules** | `GET/POST /labs/{lab_id}/schedules` · `PATCH/DELETE /schedules/{schedule_id}` |
+| **findings** | `GET /labs/{lab_id}/findings` · `GET /findings/{finding_id}` · `GET /findings/{finding_id}/evidence/{sha256}` · `POST /findings/{finding_id}/status` · `POST /findings/{finding_id}/remediation` · `POST /findings/{finding_id}/defensive` · `POST /findings/{finding_id}/retest` · `POST /findings/{finding_id}/signoff` |
+| **approvals** | `GET /labs/{lab_id}/approvals` · `GET /labs/{lab_id}/approvals/mine` · `POST /approvals/{approval_id}/decide` |
+| **reports & exports** | `GET/POST /labs/{lab_id}/reports` · `GET /reports/{report_id}/download` · `GET /labs/{lab_id}/iocs` · `GET /labs/{lab_id}/exports/attack-layer` · `GET /labs/{lab_id}/exports/sarif` · `GET /labs/{lab_id}/exports/iocs` |
+| **audit & alerts** | `GET /audit` · `GET /labs/{lab_id}/audit` · `GET /audit/verify` · `GET /audit/export` · `GET /labs/{lab_id}/alerts` · `POST /alerts/{alert_id}/ack` |
+| **agent** | `GET /agent/tools` · `GET/POST /agent/sessions` (`?historical=true`) · `GET/PATCH/DELETE /agent/sessions/{session_id}` · `POST /agent/sessions/{session_id}/archive` · `POST /agent/sessions/{session_id}/messages` · `POST /agent/sessions/{session_id}/attachments` · `GET /agent/sessions/{session_id}/artifacts/{sha}` (`?download=1`) · `GET /agent/sessions/{session_id}/artifacts/{sha}/json` · `GET /agent/sessions/{session_id}/plan` · `POST /agent/sessions/{session_id}/plan/approve` · `POST /agent/sessions/{session_id}/plan/reopen` · `POST /agent/sessions/{session_id}/tasks/{task_id}/skip` · `POST /agent/sessions/{session_id}/resume` · `POST /agent/sessions/{session_id}/cancel` · `POST /agent/sessions/{session_id}/compact` · `GET /agent/sessions/{session_id}/tool-runs` · `GET /agent/tool-runs/{run_id}` · `GET /agent/sessions/{session_id}/flows` · `GET /agent/flows/{flow_id}` |
+| **skills** | `GET /skills` · `GET/PUT/DELETE /skills/{scope}/{slug}` · `POST /skills/{scope}/upload` |
+| **ai & system** | `POST /findings/{finding_id}/explain` · `POST /scans/{scan_id}/summary` · `GET /health` · `GET /stats` |
+| **llm** | `GET /llm/config` · `GET /llm/catalog` · `POST /llm/catalog/refresh` · `PUT/DELETE /llm/models/{model_id}` · `PUT/DELETE /llm/keys/{name}` · `PUT /llm/defaults` · `POST /llm/test` · `GET /llm/test/{model_id}` · `GET /llm/usage` · `GET /llm/available` |
+| **events & MCP** | `GET /events/stream` (SSE fallback) · `WS /events?lab_id=` (ref-counted per lab via `LabEventsProvider`) · `https://<host>:8444/mcp` (PAT-authenticated `mcp.server.Server`) |
 
 ## 5. API Security Controls
 

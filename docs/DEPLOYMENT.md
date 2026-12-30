@@ -62,11 +62,11 @@ To build images locally from source instead of pulling pre-built multi-arch GHCR
 2. Sign in with `admin` and the one-time generated password printed at the end of installation, then rotate it immediately.
 3. **Configure AI Models (Optional — Pipeline Works Without an LLM):**
    - Go to **Models → Providers**, add a key for OpenRouter, OpenAI, Anthropic, NVIDIA NIM, Groq, or point to a local Ollama/vLLM server.
-   - Fetch the live catalog, approve desired models, toggle `Vision` if needed, and set token budgets under **Defaults**.
+   - Fetch the live catalog, approve desired models, toggle `Vision` if needed, choose default roles under **Defaults**, and set user/lab token budgets under **Usage & budgets**.
 4. **University Classroom Workflow:**
    - Open the pre-seeded **Cyber Range** lab (or create per-course labs under **Labs**).
-   - Assign instructors (`supervisor`) and import students in bulk via **Members → Import CSV** (each student receives a one-time temporary password, their own isolated target slice, and optional AI/tool permissions).
-   - Students can also discover labs under **My labs** and submit join requests approved by an admin in **Requests**.
+   - Assign instructors (`supervisor`) and import student accounts in bulk via **Members → Import CSV** (each student receives a one-time temporary password). By default (`student_slice_policy: "isolated"`), new student memberships start with an **empty target slice (read-only)** until targets are assigned individually or in bulk via **Members → Bulk slices CSV** (validated preview + all-or-nothing atomic apply). Labs that intentionally share targets can opt into `Full lab scope` in **Scope & rules**.
+   - Students can also discover labs under **My labs** and submit join requests approved by an admin in **Requests** (approved memberships follow the lab's `student_slice_policy`).
 5. **Small Company Workflow:**
    - Create an engagement lab under **Labs**, record written authorization under **Scope & rules**, set `in_scope` / `out_of_scope` CIDRs and testing windows, and invite team members (`supervisor`, `viewer`, or scoped `student`/operator roles).
    - Enable scoped external web testing only when authorized: `autopwn-server proxy-egress on` (IMDS/loopback/link-local SSRF stays unconditionally blocked).
@@ -75,13 +75,15 @@ To build images locally from source instead of pulling pre-built multi-arch GHCR
 
 ## 4. Air-Gapped / Offline University Deployment
 
-On a machine with internet access and built/pulled Docker images:
+On a machine with internet access and **all required Docker images built/pulled for the target profile** (`university`, `team`, or `core`):
 
 ```bash
-./tools/pack_release.sh ./autopwn-release
+./tools/pack_release.sh ./autopwn-release --profile university
 ```
 
-Copy `./autopwn-release` to the air-gapped server via USB/SCP, verify integrity, and install completely offline:
+`pack_release.sh` verifies every required image for the selected profile is present (failing loudly if any image is missing) and writes `IMAGES.txt` alongside `SHA256SUMS`.
+
+On the air-gapped server, ensure host prerequisites (`docker`, Docker Compose plugin, `python3`, `openssl`, `curl`) are already installed, then copy `./autopwn-release`, verify checksums, and run offline installation (which verifies all required profile images are loaded before starting):
 
 ```bash
 cd autopwn-release
@@ -99,7 +101,7 @@ The installer links `/usr/local/bin/autopwn-server` globally:
 autopwn-server status                       # Container health summary
 autopwn-server doctor --isolation           # 10-point health, caps, audit-chain & ProxyGate SSRF suite
 autopwn-server logs api                     # Tail service logs (api|worker|agent|proxy|browser|beat)
-autopwn-server backup --encrypt --keep 7    # Encrypted PG dump + split volumes + SHA256SUMS
+autopwn-server backup --encrypt --keep 7    # Encrypted PG dump + split volumes + SHA256SUMS (requires AUTOPWN_BACKUP_PASSPHRASE + openssl)
 autopwn-server upgrade                      # Pull latest release images, migrate DB, re-apply roles
 autopwn-server lab on|off                   # Toggle the isolated 172.30.66.0/24 cyber range
 autopwn-server proxy-egress on|off          # Toggle scoped proxy-only internet egress (ADR G98)
@@ -108,6 +110,33 @@ autopwn-server refresh-ip                   # Sync host LAN IP into AUTOPWN_MCP_
 autopwn-server reset-password <username>    # Issue a one-time temporary password
 autopwn-server install-autostart            # Enable systemd autopwn.service on boot
 autopwn-server uninstall                    # Stop stack and remove service/symlink (preserves data)
+```
+
+### Encrypted Backups & Verified Restore
+
+Set `AUTOPWN_BACKUP_PASSPHRASE` before running `--encrypt` (`cmd_backup` fails fast before dumping if the passphrase or `openssl` is missing, and removes plaintext dumps automatically on encryption failure):
+
+```bash
+export AUTOPWN_BACKUP_PASSPHRASE="<strong-passphrase>"
+autopwn-server backup /var/backups/autopwn-2026-12-30 --encrypt --keep 7
+```
+
+To verify and decrypt a backup before restoring into an isolated target database/volumes:
+
+```bash
+cd /var/backups/autopwn-2026-12-30
+sha256sum -c SHA256SUMS
+openssl enc -d -aes-256-cbc -pbkdf2 -pass env:AUTOPWN_BACKUP_PASSPHRASE -in autopwn.sql.gz.enc | gunzip -t
+```
+
+### One-Time Student Slice Migration (`reset-student-slices`)
+
+When transitioning an existing deployment to per-student isolated slices, preview, take a mode-`0600` SHA-256 backup, and apply the one-time audited reset (guarded permanently by `audit_events` so restarts/upgrades never re-clear reassigned slices):
+
+```bash
+docker compose -f deploy/server/compose.yaml exec api autopwn reset-student-slices --preview
+docker compose -f deploy/server/compose.yaml exec api autopwn reset-student-slices --apply \
+  --snapshot-hash <hash-from-preview> --backup /data/pre-reset-slices.json
 ```
 
 ### Custom TLS Certificates (University / Corporate PKI)

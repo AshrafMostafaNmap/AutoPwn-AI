@@ -20,7 +20,7 @@
 
 ## Overview
 
-AutoPwn-AI is a self-hosted security testing platform for universities and small security teams. Each lab has its own members, authorized scope, findings, and audit history. Supervisors can assign students a subset of the lab and give reviewers read-only access.
+AutoPwn-AI is a self-hosted security testing platform for universities and small security teams. Each lab has its own members, authorized scope, findings, and audit history. Administrators manage lab configuration and staff memberships; supervisors assign students target subsets of the lab (new students start isolated/read-only by default), and viewers hold read-only access to lab results and reports.
 
 > [!IMPORTANT]
 > Use AutoPwn-AI only on systems you own or have written permission to test. Read the [security policy](SECURITY.md) before working in a lab.
@@ -95,11 +95,11 @@ The dashboard asks the API for lab data. Services check access and apply lab rul
 
 ## Quick Start
 
-If you already have access to a lab, start with a read-only review.
+If you already have access to a lab as an administrator, supervisor, or viewer, start with a read-only review (students do not have audit-log access by default and start with an empty read-only slice until a supervisor assigns targets).
 
 1. Sign in to the dashboard and select your lab in the sidebar.
-2. Open **Overview** and choose **Review findings** to inspect the evidence behind a finding.
-3. Open **Audit log** and filter by actor or action to see who changed what.
+2. Open **Overview** (staff/viewers) or **Findings** to inspect the evidence behind a finding.
+3. Open **Audit log** (admin, supervisor, or viewer) and filter by actor or action to see who changed what.
 
 The [deployment guide](docs/DEPLOYMENT.md) covers server sizing, classroom and team profiles, TLS, and backups. The [dashboard guide](design/README.md) describes the available screens and both themes.
 

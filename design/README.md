@@ -18,7 +18,7 @@ All screens live in [`dashboard/src/features/`](../dashboard/src/features/) (org
 
 - **Chat** (`features/chat/Chat.tsx`, `/chat`, `/chat/:sessionId`): agent conversation with markdown headings (`.md-h1`..`.md-h4`), task/plan inspector, **Multimodal Composer** (drag/drop image dropzone + attachment preview strip), **Browser DevTools / Shots** inspector tabs, screenshot filmstrip, lightbox viewer, and **Q4 historical read-only session** banner (`.ro-banner`) for removed lab members retaining owner-only read-only history.
 - **MyLabs** (`MyLabs.tsx`, `/mylabs`): student lab picker and access request entry point.
-- **Overview** (`Overview.tsx`, `/overview`): stats strip, severity donut, weekly bar chart.
+- **Overview** (`Overview.tsx`, `/overview`): stats strip, severity donut, per-scan trend bar chart.
 - **Findings** (`Findings.tsx`, `/findings`): severity-tinted findings table, defensive validation section, slide-over detail drawer.
 - **Scans** (`Scans.tsx`, `/scans`): quick-start tiles, split layout, scope chips, phase timeline.
 - **Assets** (`Assets.tsx`, `/assets`): host cards grid tinted by highest finding severity.
