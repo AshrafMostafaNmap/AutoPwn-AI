@@ -9,6 +9,7 @@ import { client } from "../../shared/api/client";
 import { problemText } from "../../shared/api/problem";
 import type { components } from "../../shared/api/schema";
 import { Button } from "../../shared/ui/Button";
+import { ConfirmDialog } from "../../shared/ui/ConfirmDialog";
 import { Dropdown } from "../../shared/ui/Dropdown";
 import { SidePanel } from "../../shared/ui/SidePanel";
 import { Skeleton } from "../../shared/ui/Skeleton";
@@ -136,6 +137,7 @@ export function UserPermissionsDrawer({ user, onClose }: { user: Account; onClos
   const [labPerms, setLabPerms] = useState<UserPermissionsOut | null>(null);
   const [selectedLab, setSelectedLab] = useState("");
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [pendingOverride, setPendingOverride] = useState<{ action: string; next: "allow" | "deny" } | null>(null);
   const [error, setError] = useState("");
   const [labError, setLabError] = useState("");
 
@@ -208,7 +210,16 @@ export function UserPermissionsDrawer({ user, onClose }: { user: Account; onClos
       setError(problemText(e, "Could not update permission override."));
     } finally {
       setBusyAction(null);
+      setPendingOverride(null);
     }
+  };
+
+  const requestOverride = (action: string, next: "inherit" | "allow" | "deny"): void => {
+    if (next === "inherit") {
+      void applyOverride(action, "inherit");
+      return;
+    }
+    setPendingOverride({ action, next });
   };
 
   const isAdmin = user.role === "admin";
@@ -293,18 +304,18 @@ export function UserPermissionsDrawer({ user, onClose }: { user: Account; onClos
                     <div className="perms-tri" role="group" aria-label={`Override ${action}`}>
                       <button type="button" className={`tab${state === "inherit" ? " on" : ""}`}
                         aria-pressed={state === "inherit"} disabled={disableRow}
-                        onClick={() => void applyOverride(action, "inherit")}>
+                        onClick={() => requestOverride(action, "inherit")}>
                         Inherit
                       </button>
                       <button type="button" className={`tab${state === "allow" ? " on" : ""}`}
                         aria-pressed={state === "allow"} disabled={disableAllow}
                         title={isProtected ? "Protected action cannot be granted via override" : mutatingLocked ? "Viewer accounts are strictly read-only" : undefined}
-                        onClick={() => void applyOverride(action, "allow")}>
+                        onClick={() => requestOverride(action, "allow")}>
                         Allow
                       </button>
                       <button type="button" className={`tab${state === "deny" ? " on" : ""}`}
                         aria-pressed={state === "deny"} disabled={disableRow}
-                        onClick={() => void applyOverride(action, "deny")}>
+                        onClick={() => requestOverride(action, "deny")}>
                         Deny
                       </button>
                     </div>
@@ -378,6 +389,30 @@ export function UserPermissionsDrawer({ user, onClose }: { user: Account; onClos
           )}
         </div>
       )}
+      <ConfirmDialog
+        open={pendingOverride !== null}
+        title="Apply account-wide permission override?"
+        message={pendingOverride ? (
+          <div className="stack-sm">
+            <p>
+              Set <span className="mono b">{pendingOverride.action}</span> to <span className="b">{pendingOverride.next}</span> for{" "}
+              <span className="b">@{user.username}</span>?
+            </p>
+            <p className="cap">
+              This override applies across the entire account in <strong>all labs</strong>, even when previewing a single lab.
+              It does not grant lab membership and never bypasses empty-slice read-only restrictions. To restrict a student in only
+              one lab, edit their per-lab membership permissions in Members instead.
+            </p>
+          </div>
+        ) : ""}
+        confirmLabel={pendingOverride?.next === "deny" ? "Apply account-wide deny" : "Apply account-wide allow"}
+        danger={pendingOverride?.next === "deny"}
+        busy={busyAction !== null}
+        onCancel={() => setPendingOverride(null)}
+        onConfirm={() => {
+          if (pendingOverride) void applyOverride(pendingOverride.action, pendingOverride.next);
+        }}
+      />
     </SidePanel>
   );
 }

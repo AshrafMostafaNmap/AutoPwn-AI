@@ -66,3 +66,44 @@ def test_ranges_are_cut_around_exclusions():
     assert covered == set(ipaddress.ip_network("10.20.0.0/24")) - banned and scope.check(pieces).allowed
     assert scope.around_exclusions("10.20.0.128/27") == []
     assert scope.around_exclusions("10.20.0.64/27") == ["10.20.0.64/27"]
+
+
+def test_effective_slice_accounts_for_intersections_exclusions_and_fail_closed():
+    assert Scope(["10.0.0.0/24"], [], []).effective_slice() == []
+    assert not Scope(["10.0.0.0/24"], [], []).has_effective_targets()
+
+    # Full exclusion of student's saved slice leaves zero effective targets.
+    full_excl = Scope(["10.0.0.0/24"], ["10.0.0.5"], ["10.0.0.5"])
+    assert full_excl.effective_slice() == []
+    assert not full_excl.has_effective_targets()
+
+    # Partial exclusion preserves remaining valid target while excluded IP stays denied.
+    partial_excl = Scope(["10.0.0.0/24"], ["10.0.0.5"], ["10.0.0.5", "10.0.0.6"])
+    assert partial_excl.effective_slice() == ["10.0.0.6"]
+    assert partial_excl.has_effective_targets()
+    assert not partial_excl.check(["10.0.0.5"]).allowed
+    assert partial_excl.check(["10.0.0.6"]).allowed
+
+    # Lab in_scope narrowed past student's saved slice leaves zero effective targets.
+    narrowed = Scope(["10.0.0.0/25"], [], ["10.0.0.200"])
+    assert narrowed.effective_slice() == []
+    assert not narrowed.has_effective_targets()
+
+    # Partial overlap between lab in_scope and student slice yields only intersection minus exclusions.
+    overlap = Scope(["10.0.0.0/25"], ["10.0.0.1"], ["10.0.0.0/24"])
+    assert overlap.has_effective_targets()
+    assert not overlap.check(["10.0.0.1"]).allowed
+    assert not overlap.check(["10.0.0.200"]).allowed
+    assert overlap.check(["10.0.0.2"]).allowed
+
+    # Invalid exclusion fails closed.
+    broken = Scope(["10.0.0.0/24"], ["router.lab"], ["10.0.0.5"])
+    assert broken.effective_slice() == []
+    assert not broken.has_effective_targets()
+
+    # IPv6 slice intersection and exclusion.
+    v6_empty = Scope(["fd00::/64"], ["fd00::1"], ["fd00::1"])
+    assert not v6_empty.has_effective_targets()
+    v6_ok = Scope(["fd00::/64"], ["fd00::1"], ["fd00::1", "fd00::2"])
+    assert v6_ok.effective_slice() == ["fd00::2"]
+    assert v6_ok.has_effective_targets()

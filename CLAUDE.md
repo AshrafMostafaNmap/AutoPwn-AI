@@ -4,7 +4,7 @@ Read this file first, then the architecture docs in the order below. **All code,
 
 ## What This Project Is
 
-An automated, continuous penetration-testing platform (9-stage automated pipeline: authorization/scope, discovery, enumeration, vulnerability scanning, normalization, safe validation, risk scoring, SHA-256 evidence, dashboard/reports) with a **chat-first AI agent**, isolated Pro-CDP browser & `ProxyGate`, bidirectional multimodal vision, and granular RBAC.
+An automated, continuous penetration-testing platform (8-stage automated scan pipeline: authorization/scope, discovery, enumeration, vulnerability scanning, normalization, safe validation, risk scoring, SHA-256 evidence — plus a separate reporting/export service) with a **chat-first AI agent**, isolated Pro-CDP browser & `ProxyGate`, bidirectional multimodal vision, and granular RBAC.
 
 ## Reading Order
 
@@ -14,11 +14,11 @@ An automated, continuous penetration-testing platform (9-stage automated pipelin
 4. `docs/architecture/02-data.md`: 30-table PostgreSQL schema (`0001_initial` + `0002_lab_requests` immutable; forward `0003_*` for `user_permission_overrides`, `G93`), state machine, risk formula.
 5. `docs/architecture/03-api-and-roles.md`: roles, RBAC matrix, screens, REST/WS/SSE endpoints.
 6. `docs/architecture/04-agent.md`: agent (`pydantic-ai-slim` v2, `MAX_ACTIVE=18` + `activate_tools`), toolkit, modes, task plan contract, proxy, browser (Pro-CDP & `browser_intercept`), bidirectional multimodal vision (`agent_messages.attachments`), MCP (`mcp.server.Server`), LLM providers.
-7. `docs/architecture/DECISIONS.md`: architectural decision log (`G1`–`G98`). Also read `design/README.md` (approved screens, tokens, logos) and `TODO.md` before UI or operational work.
+7. `docs/architecture/DECISIONS.md`: architectural decision log (`G1`–`G98`). Also read `design/README.md` (approved screens, tokens, logos) before UI work.
 
 ## Non-Negotiable Rules
 
-- **Layer contracts (`.importlinter` — 5/5):** `domain` imports nothing from `autopwn` and performs zero I/O. Only `worker` imports `pipeline`/`adapters`. `api` never imports `autopwn.db`, `sqlalchemy`, or `litellm`, never calls a provider, and never returns or logs provider keys.
+- **Layer contracts (`.importlinter` — 5/5):** `domain` forbids internal `autopwn` imports and external I/O libraries (`domain/fingerprint.py` loads bundled package JSON). Only `worker` imports `pipeline`/`adapters`. `api` forbids direct imports of `autopwn.db`, `sqlalchemy`, or `litellm` (`allow_indirect_imports = True`), never calls a provider, and never returns or logs provider keys.
 - **ADRs `G93`–`G98` invariants:**
   - `0001_initial.py` and `0002_lab_requests.py` are immutable (only ADR-approved forward migrations; table count = 30 with `user_permission_overrides`).
   - `admin` has full superuser access including chat (`G93`); `viewer` stays strictly read-only on mutations.

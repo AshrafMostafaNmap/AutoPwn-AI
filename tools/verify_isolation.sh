@@ -22,8 +22,30 @@ BUDGET_MB=""
 PROXY_EGRESS=0
 LAB_IP="${AUTOPWN_VERIFY_LAB_IP:-172.30.66.10}"
 LAB_PORT="${AUTOPWN_VERIFY_LAB_PORT:-80}"
-EGRESS_IP="${AUTOPWN_VERIFY_EGRESS_IP:-1.1.1.1}"
+EGRESS_IP="${AUTOPWN_VERIFY_EGRESS_IP:-}"
 EGRESS_PORT="${AUTOPWN_VERIFY_EGRESS_PORT:-443}"
+
+pick_egress_ip() {
+  if [ -n "$EGRESS_IP" ]; then
+    return 0
+  fi
+  if command -v python3 >/dev/null 2>&1; then
+    EGRESS_IP="$(python3 - "$EGRESS_PORT" <<'PY' 2>/dev/null || true
+import socket, sys
+port = int(sys.argv[1])
+for ip in ("1.1.1.1", "8.8.8.8", "9.9.9.9"):
+    try:
+        s = socket.create_connection((ip, port), 2)
+        s.close()
+        print(ip)
+        break
+    except OSError:
+        continue
+PY
+)"
+  fi
+  EGRESS_IP="${EGRESS_IP:-1.1.1.1}"
+}
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -126,6 +148,7 @@ for svc in api beat agent browser browser-worker; do
 done
 
 # ---- 3. Outbound internet egress MUST be blocked for non-agent containers (proxy opt-in via ADR G98) ----
+pick_egress_ip
 for svc in api beat browser browser-worker; do
   assert_blocked "$svc" "$EGRESS_IP" "$EGRESS_PORT" "direct internet egress forbidden"
 done

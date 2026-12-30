@@ -308,12 +308,19 @@ def test_a_supervisor_adds_students_and_an_administrator_anyone(world):
             labs.add_member(world.core, root, "other", username, access)
 
 
-def test_a_new_student_starts_with_the_labs_scope(world):
+def test_a_new_student_starts_isolated_by_default_and_respects_lab_policy(world):
     member, made = labs.create_student(world.core, world.actor("sam"), "web", NewUser("fresh"))
-    assert member.slice == ["10.0.0.0/24"] and member.permissions.ai and auth.login(world.core, "fresh", made.password)
+    assert member.slice == [] and member.permissions.ai and auth.login(world.core, "fresh", made.password)
     with pytest.raises(Forbidden):
         labs.create_student(world.core, world.actor("sam"), "web", NewUser("boss", "admin"))
     assert world.rows(select(User.id).where(User.username == "boss")) == []
+
+    # When admin explicitly opts a lab into lab_scope policy, new students inherit in_scope unless overridden.
+    labs.update(world.core, world.actor("root"), "web", {"roe": {"student_slice_policy": "lab_scope"}})
+    shared, _ = labs.create_student(world.core, world.actor("sam"), "web", NewUser("fresh2"))
+    assert shared.slice == ["10.0.0.0/24"]
+    explicit_empty, _ = labs.create_student(world.core, world.actor("sam"), "web", NewUser("fresh3"), slice=[])
+    assert explicit_empty.slice == []
 
 
 def test_permissions_and_slice_are_changed_with_their_history(world):

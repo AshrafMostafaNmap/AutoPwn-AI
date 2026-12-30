@@ -89,4 +89,29 @@ describe("api client", () => {
     await logout();
     expect(signedOut).toHaveBeenCalledOnce();
   });
+
+  it("skips unauthenticated /api/auth/refresh noise on fresh /login visits when no session hint is set", async () => {
+    window.localStorage.removeItem("autopwn.signed_in");
+    window.history.pushState({}, "", "/login");
+    const fetchMock = vi.fn(async () => new Response(null, { status: 401 }));
+    try {
+      const { boot } = createApi(fetchMock as unknown as typeof fetch);
+      expect(await boot()).toBeNull();
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      // Once a session hint exists, /login still restores the active session via refresh.
+      window.localStorage.setItem("autopwn.signed_in", "1");
+      const okFetch = vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input instanceof Request ? input.url : input);
+        if (url.includes("/api/auth/refresh")) return json({ access_token: "A", expires_in: 900, user: ME });
+        return json(ME);
+      });
+      const authed = createApi(okFetch as unknown as typeof fetch);
+      expect(await authed.boot()).toEqual(ME);
+      expect(okFetch).toHaveBeenCalled();
+    } finally {
+      window.localStorage.removeItem("autopwn.signed_in");
+      window.history.pushState({}, "", "/");
+    }
+  });
 });

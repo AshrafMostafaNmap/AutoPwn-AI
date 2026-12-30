@@ -12,7 +12,7 @@ export function NowBar({ store, onOpen }: { store: Store; onOpen: () => void }) 
 
   return (
     <button type="button" className="now" onClick={onOpen} aria-label="Open tasks">
-      <span className={`sq ${sq(p.task?.status ?? "done")}`.trim()} style={{ margin: 0 }} />
+      <span className={`sq chat-sq-flush ${sq(p.task?.status ?? "done")}`.trim()} />
       <span className="el" aria-live="polite">{p.task ? p.task.title : "All tasks done"}</span>
       <span className="sp" />
       <span className="cells" aria-hidden="true">

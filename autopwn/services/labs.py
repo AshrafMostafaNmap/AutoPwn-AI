@@ -14,7 +14,7 @@ from ..db.tables import AgentSession, Approval, FindingRow, Lab, LabAccess, LabR
 from ..domain import Exposure, RulesOfEngagement, TimeWindow, from_dict, to_dict
 from ..domain.scope import Scope, network
 from . import accounts, audit, events
-from .access import AUTONOMY_MODES, Access, Permissions, authorize, build_access
+from .access import AUTONOMY_MODES, STUDENT_SLICE_POLICIES, Access, Permissions, authorize, build_access
 from .accounts import Created, ImportLine, NewUser
 from .core import Actor, Core
 from .errors import Conflict, Forbidden, Invalid, NotFound
@@ -110,14 +110,43 @@ def create(core: Core, actor: Actor, values: dict[str, Any]) -> Lab:
 
 def update(core: Core, actor: Actor, lab_id: str, values: dict[str, Any]) -> Lab:
     """Any of RULES. The trail keeps the old and the new value."""
+    now = core.clock()
+    stopped_events: list[tuple[str, str]] = []
+    expired_approvals = 0
     with core.db.session() as s:
         lab = authorize(s, actor, "labs.configure", lab_id).lab
         before = _rules(lab)
+        old_scope = dict(lab.scope or {})
         _apply(core, s, lab, values)
         if before["exposure"] != lab.exposure:
             rescore(s, lab)
+        if "scope" in values and before["scope"] != lab.scope:
+            stopped_events, expired_approvals = _halt_newly_empty_students(s, lab, old_scope, now)
         audit.record(core, s, actor, "lab.updated", lab.id, **audit.changes(before, _rules(lab)))
-        return lab
+    publish_halt_events(core, lab_id, stopped_events, expired_approvals)
+    return lab
+
+
+def _halt_newly_empty_students(
+    s: Session,
+    lab: Lab,
+    old_scope: dict[str, Any],
+    now: float,
+) -> tuple[list[tuple[str, str]], int]:
+    """Halt active runs/sessions for students whose effective slice became empty after a lab scope edit."""
+    students = s.scalars(
+        select(LabAccess).where(LabAccess.lab_id == lab.id, LabAccess.access == "student")
+    ).all()
+    stopped: list[tuple[str, str]] = []
+    expired = 0
+    for member in students:
+        had_targets = Scope(old_scope.get("in_scope", []), old_scope.get("out_of_scope", []), list(member.slice)).has_effective_targets()
+        has_targets = Scope(lab.scope.get("in_scope", []), lab.scope.get("out_of_scope", []), list(member.slice)).has_effective_targets()
+        if had_targets and not has_targets:
+            stats = halt_member_activity(s, lab.id, member.user_id, now, reason="target slice excluded by lab scope")
+            stopped.extend((member.user_id, sid) for sid in stats.stopped_sids)
+            expired += stats.expired_approvals
+    return stopped, expired
 
 
 def _rules(lab: Lab) -> dict[str, Any]:
@@ -166,6 +195,14 @@ def autonomy_of(roe: dict[str, Any] | None) -> tuple[str, bool]:
     return (mode if mode in AUTONOMY_MODES else "supervised"), bool(roe.get("auto_approve_intrusive", False))
 
 
+def student_slice_policy_of(roe: dict[str, Any] | None) -> str:
+    """Read `student_slice_policy` from a lab's `roe` JSON (defaults to fail-closed `'isolated'`)."""
+    if not isinstance(roe, dict):
+        return "isolated"
+    policy = str(roe.get("student_slice_policy") or "isolated")
+    return policy if policy in STUDENT_SLICE_POLICIES else "isolated"
+
+
 def _roe(value: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise Invalid("roe must be an object", "invalid_rules")
@@ -175,6 +212,9 @@ def _roe(value: dict[str, Any]) -> dict[str, Any]:
     auto_approve_intrusive = value.get("auto_approve_intrusive", False)
     if type(auto_approve_intrusive) is not bool:
         raise Invalid("auto_approve_intrusive must be true or false", "invalid_rules")
+    student_slice_policy = value.get("student_slice_policy", "isolated")
+    if student_slice_policy not in STUDENT_SLICE_POLICIES:
+        raise Invalid(f"student_slice_policy is one of {', '.join(STUDENT_SLICE_POLICIES)}", "invalid_rules")
     roe = from_dict(RulesOfEngagement, value)
     if problems := roe.problems():
         raise Invalid("; ".join(problems), "invalid_rules")
@@ -182,6 +222,7 @@ def _roe(value: dict[str, Any]) -> dict[str, Any]:
         **to_dict(roe),
         "autonomy_mode": autonomy_mode,
         "auto_approve_intrusive": auto_approve_intrusive,
+        "student_slice_policy": student_slice_policy,
     }
 
 
@@ -278,14 +319,18 @@ def _member(row: LabAccess, user: User, scans: int = 0, findings: int = 0) -> Me
 
 def add_member(core: Core, actor: Actor, lab_id: str, username: str, access: str = "student", *,
                permissions: dict[str, Any] | None = None, slice: Iterable[str] | None = None) -> Member:
-    """Add an existing account. Supervisors add students, administrators anyone. Without a slice a student gets the
-    lab's scope as it is now."""
+    """Add an existing account. Supervisors add students, administrators anyone. Without an explicit slice,
+    new students inherit the lab's `student_slice_policy` (empty/isolated by default)."""
     with core.db.session() as s:
         lab = authorize(s, actor, "members.manage", lab_id).lab
         user = s.scalar(select(User).where(User.username == username.strip().lower()))
         if user is None:
             raise NotFound(f"there is no user '{username}'")
         return _join(core, s, actor, lab, user, access, permissions or {}, slice)
+
+
+def _default_student_slice(lab: Lab) -> list[str]:
+    return list(lab.scope.get("in_scope", [])) if student_slice_policy_of(lab.roe) == "lab_scope" else []
 
 
 def _join(core: Core, s: Session, actor: Actor, lab: Lab, user: User, access: str, permissions: dict[str, Any],
@@ -298,9 +343,10 @@ def _join(core: Core, s: Session, actor: Actor, lab: Lab, user: User, access: st
     if s.get(LabAccess, (lab.id, user.id)):
         raise Conflict(f"{user.username} is already in this lab", "already_member")
     student = access == "student"
+    chosen_slice = _default_student_slice(lab) if slice is None else slice
     row = LabAccess(lab_id=lab.id, user_id=user.id, access=access, added_by=actor.username, added_at=core.clock(),
                     permissions=Permissions.parse(permissions).as_dict() if student else {},
-                    slice=_slice(lab, lab.scope.get("in_scope", []) if slice is None else slice) if student else [])
+                    slice=_slice(lab, chosen_slice) if student else [])
     s.add(row)
     s.flush()
     audit.record(core, s, actor, "member.added", lab.id, user=user.username, access=access, permissions=row.permissions, slice=row.slice)
@@ -400,7 +446,7 @@ def join_requests(core: Core, actor: Actor, status: str = "pending") -> list[Joi
 
 def approve_request(core: Core, actor: Actor, lab_id: str, user_id: str, *,
                     slice: list[str] | None = None, permissions: dict[str, Any] | None = None) -> JoinRequestView:
-    """Create the student's membership (default slice = the lab's scope) and mark approved atomically."""
+    """Create the student's membership (following the lab's `student_slice_policy`) and mark approved atomically."""
     with core.db.session() as s:
         require_permission(s, actor, "lab.approve")
         req = s.scalars(
@@ -445,79 +491,103 @@ def _editable(s: Session, actor: Actor, lab_id: str, user_id: str) -> tuple[Lab,
     return lab, row, user
 
 
+@dataclass(frozen=True)
+class HaltStats:
+    stopped_sids: list[str]
+    cancelled_runs: int
+    cancelled_scans: int
+    expired_approvals: int
+
+
+def halt_member_activity(
+    s: Session,
+    lab_id: str,
+    user_id: str,
+    now: float,
+    *,
+    reason: str,
+) -> HaltStats:
+    """Atomically stop active sessions, runs, scans, and pending approvals for one user in one lab."""
+    stopped_sids: list[str] = []
+    sessions = s.scalars(
+        select(AgentSession).where(AgentSession.lab_id == lab_id, AgentSession.owner_id == user_id).with_for_update()
+    ).all()
+    for sess in sessions:
+        mem = dict(sess.memory or {})
+        if sess.status in ("running", "waiting_user", "awaiting_approval") or mem.get("waiting_on"):
+            mem["turn_gen"] = int(mem.get("turn_gen", 0)) + 1
+            mem["waiting_on"] = []
+            sess.memory = mem
+            sess.status = "idle"
+            sess.last_active_at = now
+            stopped_sids.append(sess.id)
+    runs = s.scalars(
+        select(ToolRun).where(
+            ToolRun.lab_id == lab_id,
+            ToolRun.owner_id == user_id,
+            ToolRun.status.in_(("queued", "awaiting_approval", "running")),
+        ).with_for_update()
+    ).all()
+    for tr in runs:
+        tr.status = "cancelled"
+        tr.error = tr.error or reason
+        tr.finished_at = now
+    aps = s.scalars(
+        select(Approval).where(
+            Approval.lab_id == lab_id,
+            Approval.requested_by == user_id,
+            Approval.status == "pending",
+        ).with_for_update()
+    ).all()
+    for ap in aps:
+        ap.status = "expired"
+        ap.decided_at = now
+        ap.reason = reason
+    active_scans = s.scalars(
+        select(ScanRow).where(
+            ScanRow.lab_id == lab_id,
+            ScanRow.requested_by == user_id,
+            ScanRow.status.in_(("queued", "running", "awaiting_approval")),
+        ).with_for_update()
+    ).all()
+    for sc in active_scans:
+        sc.cancel_requested = True
+        if sc.status in ("queued", "awaiting_approval"):
+            sc.status = "cancelled"
+            sc.error = sc.error or reason
+            sc.finished_at = now
+    return HaltStats(stopped_sids, len(runs), len(active_scans), len(aps))
+
+
+def publish_halt_events(
+    core: Core,
+    lab_id: str,
+    stopped: list[tuple[str, str]],
+    expired_approvals: int,
+) -> None:
+    for user_id, sid in stopped:
+        events.publish(core, lab_id, "session.updated", owner=user_id, session=sid, status="idle")
+    if expired_approvals:
+        events.publish(core, lab_id, "approvals.changed")
+
+
 def remove_member(core: Core, actor: Actor, lab_id: str, user_id: str) -> None:
     """Remove member, keep scans/findings, atomically cancel active sessions/runs & expire pending approvals."""
     now = core.clock()
-    stopped_sids: list[str] = []
-    cancelled_runs = 0
-    expired_approvals = 0
     with core.db.session() as s:
         _, row, user = _editable(s, actor, lab_id, user_id)
         s.delete(row)
-        sessions = s.scalars(
-            select(AgentSession).where(AgentSession.lab_id == lab_id, AgentSession.owner_id == user_id).with_for_update()
-        ).all()
-        for sess in sessions:
-            mem = dict(sess.memory or {})
-            if sess.status in ("running", "waiting_user", "awaiting_approval") or mem.get("waiting_on"):
-                mem["turn_gen"] = int(mem.get("turn_gen", 0)) + 1
-                mem["waiting_on"] = []
-                sess.memory = mem
-                sess.status = "idle"
-                sess.last_active_at = now
-                stopped_sids.append(sess.id)
-        runs = s.scalars(
-            select(ToolRun).where(
-                ToolRun.lab_id == lab_id,
-                ToolRun.owner_id == user_id,
-                ToolRun.status.in_(("queued", "awaiting_approval", "running")),
-            ).with_for_update()
-        ).all()
-        for tr in runs:
-            tr.status = "cancelled"
-            tr.error = tr.error or "lab access revoked"
-            tr.finished_at = now
-            cancelled_runs += 1
-        aps = s.scalars(
-            select(Approval).where(
-                Approval.lab_id == lab_id,
-                Approval.requested_by == user_id,
-                Approval.status == "pending",
-            ).with_for_update()
-        ).all()
-        for ap in aps:
-            ap.status = "expired"
-            ap.decided_at = now
-            ap.reason = "lab access revoked"
-            expired_approvals += 1
-        active_scans = s.scalars(
-            select(ScanRow).where(
-                ScanRow.lab_id == lab_id,
-                ScanRow.requested_by == user_id,
-                ScanRow.status.in_(("queued", "running", "awaiting_approval")),
-            ).with_for_update()
-        ).all()
-        cancelled_scans = 0
-        for sc in active_scans:
-            sc.cancel_requested = True
-            if sc.status in ("queued", "awaiting_approval"):
-                sc.status = "cancelled"
-                sc.error = sc.error or "lab access revoked"
-                sc.finished_at = now
-            cancelled_scans += 1
+        stats = halt_member_activity(s, lab_id, user_id, now, reason="lab access revoked")
         s.flush()
         audit.record(
             core, s, actor, "member.removed", lab_id,
             user=user.username, access=row.access,
-            cancelled_sessions=len(stopped_sids),
-            cancelled_runs=cancelled_runs,
-            cancelled_scans=cancelled_scans,
-            expired_approvals=expired_approvals,
+            cancelled_sessions=len(stats.stopped_sids),
+            cancelled_runs=stats.cancelled_runs,
+            cancelled_scans=stats.cancelled_scans,
+            expired_approvals=stats.expired_approvals,
         )
-    for sid in stopped_sids:
-        events.publish(core, lab_id, "session.updated", owner=user_id, session=sid, status="idle")
-    if expired_approvals:
-        events.publish(core, lab_id, "approvals.changed")
+    publish_halt_events(core, lab_id, [(user_id, sid) for sid in stats.stopped_sids], stats.expired_approvals)
 
 
 def set_permissions(core: Core, actor: Actor, lab_id: str, user_id: str, values: dict[str, Any]) -> Member:
@@ -529,13 +599,41 @@ def set_permissions(core: Core, actor: Actor, lab_id: str, user_id: str, values:
         return _member(row, user)
 
 
-def set_slice(core: Core, actor: Actor, lab_id: str, user_id: str, entries: Iterable[str]) -> Member:
-    """The part of the lab this student may touch. An empty one means nothing."""
+def set_slice(
+    core: Core,
+    actor: Actor,
+    lab_id: str,
+    user_id: str,
+    entries: Iterable[str],
+    *,
+    expected_slice: Iterable[str] | None = None,
+) -> Member:
+    """The part of the lab this student may touch. An empty one means read-only pending assignment."""
+    now = core.clock()
+    stopped: list[tuple[str, str]] = []
+    expired = 0
     with core.db.session() as s:
         lab, row, user = _student(s, actor, lab_id, user_id)
-        before, row.slice = row.slice, _slice(lab, entries)
+        if expected_slice is not None:
+            expected_norm = list(dict.fromkeys(_entry(e) for e in expected_slice))
+            if list(row.slice) != expected_norm:
+                raise Conflict(
+                    "this student's slice was updated elsewhere; reload before saving",
+                    "slice_changed",
+                )
+        before = list(row.slice)
+        after = _slice(lab, entries)
+        had_targets = Scope(lab.scope.get("in_scope", []), lab.scope.get("out_of_scope", []), before).has_effective_targets()
+        has_targets = Scope(lab.scope.get("in_scope", []), lab.scope.get("out_of_scope", []), after).has_effective_targets()
+        row.slice = after
+        if had_targets and not has_targets:
+            stats = halt_member_activity(s, lab_id, user_id, now, reason="target slice cleared")
+            stopped = [(user_id, sid) for sid in stats.stopped_sids]
+            expired = stats.expired_approvals
         audit.record(core, s, actor, "member.slice", lab_id, user=user.username, before=before, after=row.slice)
-        return _member(row, user)
+        member = _member(row, user)
+    publish_halt_events(core, lab_id, stopped, expired)
+    return member
 
 
 def _student(s: Session, actor: Actor, lab_id: str, user_id: str) -> tuple[Lab, LabAccess, User]:

@@ -4,15 +4,15 @@ Mirrors `CLAUDE.md` invariants for every AI coding session. Read `docs/ARCHITECT
 
 ## Actual Stack
 
-- **Backend:** Python 3.12+ (runtime `python:3.13-slim-bookworm`), FastAPI, SQLAlchemy 2.0, Alembic, Celery, Redis 7.4.11, PostgreSQL 16.16, mitmproxy 12.x, Playwright 1.66.x remote + CDP (Pro-CDP & `browser_intercept`), `pydantic-ai-slim` v2 (`2.84.0`), `mcp` SDK v2 (`mcp.server.Server`), `Pillow>=13`.
-- **Frontend:** React 19 + TypeScript + Vite 8.4.6 SPA (`dashboard/`), React Router 7.18.8, `@fontsource-variable/geist`, `@fontsource-variable/geist-mono`, `openapi-fetch`, `eslint-plugin-jsx-a11y`.
+- **Backend:** Python `>=3.12` (Docker runtime `python:3.13-slim-bookworm`), FastAPI, SQLAlchemy `>=2.0.59`, Alembic, Celery, Redis `7.4.11`, PostgreSQL `16.16`, mitmproxy `>=12.3.2,<13`, Playwright `1.66.1` remote + CDP (Pro-CDP & `browser_intercept`), `pydantic-ai-slim>=2.84.0,<3.0`, `mcp>=2.4.1,<3.0` (`mcp.server.Server`), `Pillow>=13.0.0` (exact constraints live in `pyproject.toml` and `deploy/server/Dockerfile`).
+- **Frontend:** React 19 + TypeScript + Vite SPA (`dashboard/`), React Router 7, `@fontsource-variable/geist`, `@fontsource-variable/geist-mono`, `openapi-fetch`, `eslint-plugin-jsx-a11y` (exact pins live in `dashboard/package.json` and `package-lock.json`).
 - **Excluded patterns:** Never apply Prisma, Next.js (`'use client'`, RSC, Server Actions), or Tailwind rules.
 
 ## Non-Negotiable Invariants
 
 1. **Layer Contracts (`.importlinter` — 5/5 KEPT):**
-   - `domain` does zero I/O and imports nothing from `autopwn`.
-   - `api` never imports `autopwn.db`, `sqlalchemy`, or `litellm`, never calls an LLM provider, and never returns or logs provider keys.
+   - `domain` forbids internal `autopwn` imports and external I/O libraries (`domain/fingerprint.py` reads bundled static package JSON).
+   - `api` forbids direct imports of `autopwn.db`, `sqlalchemy`, or `litellm` (`allow_indirect_imports = True`), never calls an LLM provider, and never returns or logs provider keys.
    - Only `worker` imports `autopwn.pipeline` and `autopwn.adapters`.
    - `api | worker | agent | mcp | proxy | browser` are independent siblings; `launcher` sits above them.
    - `autopwn/settings.py` is the single settings source (`AUTOPWN_*` env vars, no `config.toml`).
@@ -29,7 +29,7 @@ Mirrors `CLAUDE.md` invariants for every AI coding session. Read `docs/ARCHITECT
    - `admin` has full superuser access including chat/agent (`G93`, supersedes `G88`), governed by `user_permission_overrides` and `tools.*` capabilities in `access.MATRIX` (`G97`). Removed lab members retain owner-only read-only access to their historical agent sessions/artifacts (`G95`).
    - `record_agent_finding` is `Klass.SESSION` / `queue="inline"` / `mentionable=True`, and `explore` is task-level only (`G96`). Active tool budget is two-tier `MAX_ACTIVE=18` + `activate_tools`; per-lab JSON supports `autonomy_mode: supervised|cyber_range_auto` and `auto_approve_intrusive` without weakening `Policy.check` (`G97`).
    - Keep and harden `cmd_backup` in `deploy/server/autopwn-server` (`G94`, supersedes `G28`).
-   - Optional `deploy/server/compose.proxy-egress.yaml` (`G98`) attaches `egress` **only** to `proxy` (never `browser`/`browser-worker`/`api`/`beat`), paired with unconditional IMDS/loopback/unspecified SSRF blocking in `ProxyGate` and 8 GB default container caps (`init: true` on `browser`, `HOME=/data` on `worker`). See `TODO.md` for pending follow-ups.
+   - Optional `deploy/server/compose.proxy-egress.yaml` (`G98`) attaches `egress` **only** to `proxy` (never `browser`/`browser-worker`/`api`/`beat`), paired with unconditional IMDS/loopback/unspecified SSRF blocking in `ProxyGate` and 8 GB default container caps (`init: true` on `browser`, `HOME=/data` on `worker`).
    - `viewer` is strictly read-only across all mutations.
    - Never read, echo, log, or commit credentials, `.env`, `*Server_Login*.txt`, or git-ignored local docs.
 5. **Language & Git Hygiene:**

@@ -266,3 +266,51 @@ def test_historical_session_reports_ai_disabled_and_permission_denied(world):
     detail3 = agent_sessions.get(world.core, world.actor("ana"), sid)
     assert detail3.read_only is False and detail3.read_only_reason == ""
     _ = a_plan
+
+
+def test_two_lab_override_expiry_and_distinct_401_403_404_statuses(world, client, anyone):
+    """F03 + F10 + F19: account-wide temporary deny spans both labs and expires cleanly while
+    per-lab lab_permissions remain independent; 401/403/404 statuses stay distinct."""
+    import time
+
+    root = world.actor("root")
+    sam = world.actor("sam")
+    sue = world.actor("sue")
+    ana = world.actor("ana")
+
+    labs.add_member(world.core, sue, "other", "ana", slice=["10.1.0.5"])
+    # Local restriction in "web" leaves "other" unaffected.
+    labs.set_permissions(world.core, sam, "web", "ana", {"ai": False})
+    assert client("ana").post("/api/agent/sessions", json={"lab_id": "web"}).status_code == 403
+    assert client("ana").post("/api/agent/sessions", json={"lab_id": "other"}).status_code == 201
+
+    # Account-wide temporary deny blocks BOTH labs while active (wall-clock future expiry).
+    week = 7 * 86_400
+    expiry = time.time() + week
+    permissions.set_user_permission(
+        world.core, root, "ana", "agent.chat", effect="deny", reason="cooldown", expires_at=expiry,
+    )
+    assert client("ana").post("/api/agent/sessions", json={"lab_id": "web"}).status_code == 403
+    assert client("ana").post("/api/agent/sessions", json={"lab_id": "other"}).status_code == 403
+
+    # Deterministic service check: past expiry restores "other" while "web" keeps local ai=False.
+    with world.core.db.session() as s:
+        eff_other = permissions.effective_permissions(s, ana, "other", now=expiry + 1)
+        eff_web = permissions.effective_permissions(s, ana, "web", now=expiry + 1)
+        assert eff_other.allows("agent.chat") is True
+        assert eff_web.allows("agent.chat") is False and eff_web.sources["agent.chat"] == "lab_permissions"
+
+    # Once the override expires on wall clock, HTTP API allows "other" and still blocks "web" locally.
+    permissions.set_user_permission(
+        world.core, root, "ana", "agent.chat", effect="deny", reason="cooldown", expires_at=time.time() - 1,
+    )
+    assert client("ana").post("/api/agent/sessions", json={"lab_id": "other"}).status_code == 201
+    r_web = client("ana").post("/api/agent/sessions", json={"lab_id": "web"})
+    assert r_web.status_code == 403 and r_web.json()["code"] == "not_permitted"
+
+    # Distinct 401 (unauthenticated), 403 (forbidden action), 404 (foreign lab non-disclosure).
+    assert anyone.get("/api/labs/web").status_code == 401
+    assert client("vic").post("/api/labs/web/reports", json={"kind": "executive"}).status_code == 403
+    assert client("vic").get("/api/labs/web/reports").status_code == 200
+    assert client("sam").post("/api/labs/web/members", json={"username": "sue", "access": "supervisor"}).status_code == 403
+    assert client("sue").get("/api/labs/web").status_code == 404

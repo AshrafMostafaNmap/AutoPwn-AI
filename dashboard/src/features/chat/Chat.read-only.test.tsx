@@ -413,4 +413,89 @@ describe("Chat Q4 read-only historical mode, orphan rollback, and Inspector Cont
     await waitFor(() => expect(screen.getByText("Request timed out")).toBeTruthy());
     expect(screen.queryByRole("button", { name: "Retry / Continue" })).toBeNull();
   });
+
+  it("shows read-only pending-slice banner on NewChat and Session when effective slice is empty", async () => {
+    mockProviders("student");
+    vi.spyOn(eventsMod, "useLabEvents").mockReturnValue(false);
+    vi.spyOn(permsMod, "useMyPermissions").mockReturnValue({
+      active: true,
+      auto_approve_intrusive: false,
+      autonomy_mode: "supervised",
+      effective: { "agent.chat": "none" },
+      effective_role: "student",
+      lab_id: "lab1",
+      lab_locked: false,
+      overrides: [],
+      role: "student",
+      sources: { "agent.chat": "empty_slice" },
+      user_id: "u1",
+      window_open: true,
+    });
+    vi.spyOn(client, "GET").mockImplementation((async (path: string) => {
+      if (path === "/api/agent/sessions/{session_id}") {
+        return {
+          data: {
+            id: "empty-slice-sess",
+            lab_id: "lab1",
+            owner_id: "u1",
+            title: "Earlier Work",
+            status: "idle",
+            mode: "plan",
+            model_id: "openai/gpt-4o",
+            plan_rev: 0,
+            approved_rev: null,
+            read_only: true,
+            read_only_reason: "no_slice_assigned",
+            autonomy_mode: "supervised",
+            memory: {},
+            messages: [{ id: 1, role: "assistant", content: "Previous findings.", created_at: 10, attachments: [], tool_calls: [] }],
+            plan: null,
+          },
+        };
+      }
+      if (path === "/api/agent/sessions/{session_id}/tool-runs") return { data: { items: [], next: null } };
+      return { data: [] };
+    }) as never);
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={["/chat"]}>
+        <Routes>
+          <Route path="/chat" element={<Chat />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.queryByLabelText("Message the agent")).toBeNull();
+    expect(screen.getByText(/No target slice is assigned/i)).toBeTruthy();
+    unmount();
+
+    render(
+      <MemoryRouter initialEntries={["/chat/empty-slice-sess"]}>
+        <Routes>
+          <Route path="/chat/:sessionId" element={<Chat />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(screen.getByText("Previous findings.")).toBeTruthy());
+    expect(screen.getByRole("status").textContent).toMatch(/no target slice is assigned/i);
+    expect(screen.queryByLabelText("Message the agent")).toBeNull();
+  });
+
+  it("does not mount Composer or fetch /api/llm/available while student permissions are still loading", () => {
+    mockProviders("student");
+    vi.spyOn(eventsMod, "useLabEvents").mockReturnValue(false);
+    vi.spyOn(permsMod, "useMyPermissions").mockReturnValue(null);
+    const getSpy = vi.spyOn(client, "GET").mockResolvedValue({ data: [] } as never);
+
+    render(
+      <MemoryRouter initialEntries={["/chat"]}>
+        <Routes>
+          <Route path="/chat" element={<Chat />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(screen.queryByLabelText("Message the agent")).toBeNull();
+    expect(screen.getByText(/Checking lab permissions/i)).toBeTruthy();
+    expect(getSpy).not.toHaveBeenCalledWith("/api/llm/available", expect.anything());
+  });
 });

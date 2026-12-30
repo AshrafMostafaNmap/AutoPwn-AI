@@ -20,6 +20,7 @@ const DETAIL = {
     notes: "",
     autonomy_mode: "supervised" as const,
     auto_approve_intrusive: false,
+    student_slice_policy: "isolated" as const,
   },
   exposure: "internal" as const,
   window: null,
@@ -103,6 +104,7 @@ describe("Scope & Rules RBAC, autonomy toggle, and admin inline editing", () => 
           notes: "",
           autonomy_mode: "cyber_range_auto",
           auto_approve_intrusive: true,
+          student_slice_policy: "isolated",
         },
         exposure: "isolated",
         window: null,
@@ -274,5 +276,27 @@ describe("Scope & Rules RBAC, autonomy toggle, and admin inline editing", () => 
       params: { path: { lab_id: "lab-1" } },
     }));
     expect(await screen.findByText("Labs Directory")).toBeTruthy();
+  });
+
+  it("shows empty-slice read-only notice for students awaiting slice assignment", async () => {
+    vi.spyOn(authMod, "useAuth").mockReturnValue({
+      me: { id: "s1", username: "ana", display_name: "Ana", role: "student", must_change: false },
+      booting: false,
+      signIn: vi.fn(),
+      signOut: vi.fn(),
+      reloadMe: vi.fn(),
+    });
+    const lab = { id: "lab-1", name: "Web Range", role: "student" as Role, authorized: true, locked: false };
+    vi.spyOn(labsMod, "useLabs").mockReturnValue({
+      labs: [lab],
+      labId: lab.id,
+      current: lab,
+      setLabId: vi.fn(),
+      refresh: vi.fn().mockResolvedValue(undefined),
+    });
+    vi.spyOn(client, "GET").mockResolvedValue({ data: { ...DETAIL, role: "student", slice: [] } } as never);
+
+    render(<MemoryRouter><Scope /></MemoryRouter>);
+    expect(await screen.findByText(/No target slice assigned yet/i)).toBeTruthy();
   });
 });

@@ -13,7 +13,7 @@ from ..domain import STAGES, RunStatus
 from . import audit, policy
 from .access import Access, access_to, authorize
 from .core import Actor, Core
-from .errors import Conflict, Forbidden, Invalid, NotFound, ServiceError, TooMany
+from .errors import Conflict, Invalid, NotFound, ServiceError, TooMany
 from .queue import SCAN
 
 PIPELINE_TECHNIQUES = ("discovery", "port_scan", "vuln_scan", "web", "validation")
@@ -99,9 +99,7 @@ def visible(s: Session, actor: Actor, scan_id: str, action: str = "results.read"
         raise NotFound("no such scan")
     from . import permissions
 
-    eff = permissions.effective_permissions(s, actor, access.lab)
-    if not eff.allows(action):
-        raise Forbidden(f"your role does not allow this ({action})")
+    permissions.require_permission(s, actor, action, access.lab)
     return scan, access
 
 

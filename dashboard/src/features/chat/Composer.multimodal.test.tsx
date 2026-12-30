@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -99,7 +99,9 @@ describe("Composer multimodal image attachments", () => {
       expect(xhr.headers.Authorization).toBe("Bearer tok-secret-123");
 
       // Progress event updates UI
-      xhr.upload.onprogress?.(new ProgressEvent("progress", { lengthComputable: true, loaded: 50, total: 100 }));
+      act(() => {
+        xhr.upload.onprogress?.(new ProgressEvent("progress", { lengthComputable: true, loaded: 50, total: 100 }));
+      });
       await waitFor(() => expect(screen.getByRole("progressbar", { name: /login\.png/i })).toBeTruthy());
 
       // Finish upload
@@ -113,7 +115,9 @@ describe("Composer multimodal image attachments", () => {
         height: 600,
         name: "login.png",
       });
-      xhr.onload?.();
+      act(() => {
+        xhr.onload?.();
+      });
 
       const altInput = await screen.findByLabelText("Alt text for login.png");
       fireEvent.change(altInput, { target: { value: "Login error dialog" } });

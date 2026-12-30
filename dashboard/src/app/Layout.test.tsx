@@ -39,6 +39,7 @@ describe("Layout", () => {
       <MemoryRouter initialEntries={["/chat/missing-session"]}>
         <Routes>
           <Route path="/" element={<Layout />}>
+            <Route path="chat" element={<div>Chat home</div>} />
             <Route path="chat/:sessionId" element={<div>Chat</div>} />
           </Route>
         </Routes>

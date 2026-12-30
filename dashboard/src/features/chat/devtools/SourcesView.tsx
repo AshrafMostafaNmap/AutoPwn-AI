@@ -32,13 +32,13 @@ export function SourcesView({
               )}
             </div>
             {scripts.length > 0 ? (
-              <div className="col" style={{ gap: 8 }}>
+              <div className="col chat-gap-8">
                 {scripts.map((item, si) => {
                   if (isRecord(item)) {
                     const url = typeof item.url === "string" ? item.url : `script-${si}`;
                     const snippet = item.snippet ?? item.source ?? item.text;
                     return (
-                      <div key={si} className="col" style={{ gap: 4 }}>
+                      <div key={si} className="col chat-gap-4">
                         <span className="mono s12 b el">{url}</span>
                         {snippet !== undefined && (
                           <pre className="raw mono">{formatSafeText(snippet)}</pre>

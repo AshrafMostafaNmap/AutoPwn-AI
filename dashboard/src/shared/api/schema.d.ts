@@ -997,6 +997,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/labs/{lab_id}/members/slices/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply Member Slices */
+        post: operations["apply_member_slices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labs/{lab_id}/members/slices/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Member Slices */
+        post: operations["preview_member_slices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/labs/{lab_id}/members/{user_id}": {
         parameters: {
             query?: never;
@@ -2431,6 +2465,12 @@ export interface components {
              * @enum {string}
              */
             rate: "quiet" | "balanced" | "aggressive";
+            /**
+             * Student Slice Policy
+             * @default isolated
+             * @enum {string}
+             */
+            student_slice_policy: "isolated" | "lab_scope";
         };
         /** EngagementOut */
         EngagementOut: {
@@ -2457,6 +2497,12 @@ export interface components {
              * @enum {string}
              */
             rate: "quiet" | "balanced" | "aggressive";
+            /**
+             * Student Slice Policy
+             * @default isolated
+             * @enum {string}
+             */
+            student_slice_policy: "isolated" | "lab_scope";
         };
         /** EventMessageOut */
         EventMessageOut: {
@@ -3227,7 +3273,8 @@ export interface components {
              *       "auto_approve_intrusive": false,
              *       "autonomy_mode": "supervised",
              *       "notes": "",
-             *       "rate": "balanced"
+             *       "rate": "balanced",
+             *       "student_slice_policy": "isolated"
              *     }
              */
             roe: components["schemas"]["Engagement"];
@@ -4061,8 +4108,83 @@ export interface components {
             /** Markdown */
             markdown: string;
         };
+        /** SliceBatchApplyIn */
+        SliceBatchApplyIn: {
+            /** Csv */
+            csv: string;
+            /** Snapshot Hash */
+            snapshot_hash: string;
+        };
+        /** SliceBatchApplyOut */
+        SliceBatchApplyOut: {
+            /** Cleared */
+            cleared: number;
+            /** Snapshot Hash */
+            snapshot_hash: string;
+            /** Unchanged */
+            unchanged: number;
+            /** Updated */
+            updated: number;
+        };
+        /** SliceBatchPreviewIn */
+        SliceBatchPreviewIn: {
+            /** Csv */
+            csv: string;
+        };
+        /** SliceBatchPreviewOut */
+        SliceBatchPreviewOut: {
+            /** Rows */
+            rows: components["schemas"]["SliceBatchRowOut"][];
+            /** Snapshot Hash */
+            snapshot_hash: string;
+            summary: components["schemas"]["SliceBatchSummaryOut"];
+            /** Valid */
+            valid: boolean;
+        };
+        /** SliceBatchRowOut */
+        SliceBatchRowOut: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "update" | "clear" | "unchanged" | "error";
+            /** Current Slice */
+            current_slice: string[];
+            /** Errors */
+            errors: string[];
+            /** Next Slice */
+            next_slice: string[];
+            /** Row Number */
+            row_number: number;
+            /** User Id */
+            user_id: string | null;
+            /** Username */
+            username: string;
+            /**
+             * Warning
+             * @default
+             */
+            warning: string;
+        };
+        /** SliceBatchSummaryOut */
+        SliceBatchSummaryOut: {
+            /** Changed */
+            changed: number;
+            /** Cleared */
+            cleared: number;
+            /** Errors */
+            errors: number;
+            /** Total */
+            total: number;
+            /** Unchanged */
+            unchanged: number;
+            /** Valid */
+            valid: number;
+        };
         /** SliceChange */
         SliceChange: {
+            /** Expected Slice */
+            expected_slice?: string[] | null;
             /** Slice */
             slice: string[];
         };
@@ -9965,6 +10087,184 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RosterLine"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    apply_member_slices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lab_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SliceBatchApplyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SliceBatchApplyOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    preview_member_slices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lab_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SliceBatchPreviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SliceBatchPreviewOut"];
                 };
             };
             /** @description Bad Request */

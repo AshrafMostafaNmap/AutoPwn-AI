@@ -56,6 +56,7 @@ describe("Labs page creation wizard, ConfirmDialog delete, and configure navigat
           notes: "",
           autonomy_mode: "supervised",
           auto_approve_intrusive: false,
+          student_slice_policy: "isolated",
         },
         window: null,
         hosts: { "dvwa.lab": "172.30.66.10" },

@@ -65,6 +65,11 @@ def require_writable_session(
     if read_only:
         if reason == "removed_from_lab":
             raise Forbidden("your access to this lab was revoked", "lab_access_revoked")
+        if reason == "no_slice_assigned":
+            raise Forbidden(
+                "no target slice is assigned in this lab; access is read-only until a supervisor assigns targets",
+                "no_slice_assigned",
+            )
         if reason == "ai_disabled":
             raise Forbidden("your permissions in this lab do not include the agent", "not_permitted")
         raise Forbidden("your role does not allow this (agent.chat)", "forbidden")
@@ -190,11 +195,21 @@ def listing(
     after: str | None = None,
     include_archived: bool = False,
 ) -> Page[AgentSession]:
-    """Owner's sessions in `lab_id`; removed members may list only if they own >= 1 historical session (Q4)."""
+    """Owner's sessions in `lab_id`; removed members may list only if they own >= 1 historical session (Q4),
+    and active students awaiting slice assignment may read their own session list in read-only mode."""
     with core.db.session() as s:
         try:
             authorize(s, actor, "agent.chat", lab_id)
-        except (NotFound, Forbidden):
+        except Forbidden as exc:
+            if exc.code != "no_slice_assigned":
+                has_own = s.scalar(
+                    select(AgentSession.id)
+                    .where(AgentSession.lab_id == lab_id, AgentSession.owner_id == actor.id)
+                    .limit(1)
+                )
+                if has_own is None:
+                    raise
+        except NotFound:
             has_own = s.scalar(
                 select(AgentSession.id)
                 .where(AgentSession.lab_id == lab_id, AgentSession.owner_id == actor.id)

@@ -36,7 +36,7 @@ export function ConsoleView({
               )}
             </div>
             {messages.length > 0 ? (
-              <ol className="col" style={{ gap: 6 }}>
+              <ol className="col chat-gap-6">
                 {messages.map((item, mi) => {
                   if (isRecord(item)) {
                     const level = typeof item.level === "string" && item.level

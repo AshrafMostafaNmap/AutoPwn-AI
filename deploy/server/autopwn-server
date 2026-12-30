@@ -17,7 +17,8 @@
 #   autopwn-server elastic on|off                # toggle 10 GB elastic container memory overlay
 set -euo pipefail
 
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "${BASH_SOURCE[0]}")"
+HERE="$(cd "$(dirname "$SCRIPT_PATH")" && pwd)"
 REPO_ROOT="$(cd "$HERE/../.." && pwd)"
 cd "$HERE"
 
@@ -229,12 +230,16 @@ cmd_backup() {
     esac
     shift
   done
-  dest="${dest:-$HOME/autopwn-backup-$(date -u +%Y%m%dT%H%M%SZ)}"
   if [ -n "$keep" ]; then
     case "$keep" in
       ''|*[!0-9]*|0) echo "--keep must be a positive integer" >&2; exit 2 ;;
     esac
   fi
+  if [ "$encrypt" = 1 ]; then
+    [ -n "${AUTOPWN_BACKUP_PASSPHRASE:-}" ] || { echo "AUTOPWN_BACKUP_PASSPHRASE is required with --encrypt" >&2; exit 2; }
+    command -v openssl >/dev/null 2>&1 || { echo "openssl is required with --encrypt" >&2; exit 2; }
+  fi
+  dest="${dest:-$HOME/autopwn-backup-$(date -u +%Y%m%dT%H%M%SZ)}"
   local project="${COMPOSE_PROJECT_NAME:-}"
   if [ -z "$project" ]; then
     project="$(compose config --format json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("name",""))' 2>/dev/null || true)"
@@ -242,6 +247,16 @@ cmd_backup() {
   project="${project:-autopwn}"
   umask 077
   mkdir -p "$dest"
+  local cleanup_plain=0
+  cleanup_backup_on_error() {
+    if [ "$cleanup_plain" = 1 ]; then
+      rm -f "$dest/autopwn.sql.gz" "$dest/autopwn_data.tar.gz" "$dest/.env"
+    fi
+  }
+  if [ "$encrypt" = 1 ]; then
+    cleanup_plain=1
+    trap cleanup_backup_on_error EXIT ERR
+  fi
   echo "Backing up PostgreSQL to $dest/autopwn.sql.gz ..."
   compose exec -T postgres pg_dump -U autopwn autopwn | gzip -9 > "$dest/autopwn.sql.gz"
   gzip -t "$dest/autopwn.sql.gz"
@@ -259,7 +274,6 @@ cmd_backup() {
   chmod 600 "$dest/.env" "$dest/autopwn.sql.gz" "$dest/autopwn_data.tar.gz"
   local files=(autopwn.sql.gz autopwn_data.tar.gz .env)
   if [ "$encrypt" = 1 ]; then
-    [ -n "${AUTOPWN_BACKUP_PASSPHRASE:-}" ] || { echo "AUTOPWN_BACKUP_PASSPHRASE is required with --encrypt" >&2; exit 2; }
     files=()
     for f in autopwn.sql.gz autopwn_data.tar.gz .env; do
       openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:AUTOPWN_BACKUP_PASSPHRASE -in "$dest/$f" -out "$dest/$f.enc"
@@ -267,6 +281,8 @@ cmd_backup() {
       rm -f "$dest/$f"
       files+=("$f.enc")
     done
+    cleanup_plain=0
+    trap - EXIT ERR
   fi
   (cd "$dest" && sha256sum "${files[@]}" > SHA256SUMS)
   if [ -n "$keep" ]; then

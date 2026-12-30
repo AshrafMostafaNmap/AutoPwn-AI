@@ -4,7 +4,7 @@ from dataclasses import asdict
 
 from fastapi import APIRouter
 
-from ...services import assets, labs, overview, permissions
+from ...services import assets, labs, overview, permissions, slices
 from ...services.accounts import NewUser
 from ...services.errors import Forbidden, Invalid
 from ...services.labs import LabView
@@ -34,6 +34,10 @@ from ..schemas import (
     Roster,
     RosterLine,
     Service,
+    SliceBatchApplyIn,
+    SliceBatchApplyOut,
+    SliceBatchPreviewIn,
+    SliceBatchPreviewOut,
     SliceChange,
 )
 
@@ -47,7 +51,12 @@ def _brief(v: LabView) -> dict[str, object]:
 def _detail(v: LabView) -> LabDetail:
     lab, scope, mine = v.lab, v.access.scope, v.access.permissions
     hosts = {h: ip for h, ip in (lab.hosts or {}).items() if scope.check([ip]).allowed} if v.access.is_student else lab.hosts
-    roe = {**asdict(v.access.roe), "autonomy_mode": v.access.autonomy_mode, "auto_approve_intrusive": v.access.auto_approve_intrusive}
+    roe = {
+        **asdict(v.access.roe),
+        "autonomy_mode": v.access.autonomy_mode,
+        "auto_approve_intrusive": v.access.auto_approve_intrusive,
+        "student_slice_policy": v.access.student_slice_policy,
+    }
     return LabDetail(**_brief(v), scope={"in_scope": scope.in_scope, "out_of_scope": scope.out_of_scope}, roe=roe, exposure=lab.exposure,
                      window=lab.window, hosts=hosts, authorization=lab.authorization, permissions=mine.as_dict() if mine else None,
                      slice=v.access.slice)
@@ -179,7 +188,31 @@ def set_permissions(lab_id: str, user_id: str, body: PermissionsChange, core: Co
 
 @router.put("/labs/{lab_id}/members/{user_id}/slice")
 def set_slice(lab_id: str, user_id: str, body: SliceChange, core: CoreDep, user: User) -> Member:
-    return Member.model_validate(labs.set_slice(core, user, lab_id, user_id, body.slice))
+    return Member.model_validate(
+        labs.set_slice(core, user, lab_id, user_id, body.slice, expected_slice=body.expected_slice)
+    )
+
+
+@router.post("/labs/{lab_id}/members/slices/preview")
+def preview_member_slices(
+    lab_id: str,
+    body: SliceBatchPreviewIn,
+    core: CoreDep,
+    user: User,
+) -> SliceBatchPreviewOut:
+    return SliceBatchPreviewOut.model_validate(slices.preview_student_slices(core, user, lab_id, body.csv))
+
+
+@router.post("/labs/{lab_id}/members/slices/apply")
+def apply_member_slices(
+    lab_id: str,
+    body: SliceBatchApplyIn,
+    core: CoreDep,
+    user: User,
+) -> SliceBatchApplyOut:
+    return SliceBatchApplyOut.model_validate(
+        slices.apply_student_slices(core, user, lab_id, body.csv, body.snapshot_hash)
+    )
 
 
 @router.get("/labs/{lab_id}/assets")

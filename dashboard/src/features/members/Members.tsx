@@ -18,6 +18,7 @@ import { CsvRosterImporter } from "../../shared/ui/CsvRosterImporter";
 import { Dropdown } from "../../shared/ui/Dropdown";
 import { PageShell } from "../../shared/ui/PageShell";
 import { Skeleton } from "../../shared/ui/Skeleton";
+import { SliceCsvImporter } from "./SliceCsvImporter";
 
 type Member = components["schemas"]["Member"];
 type Account = components["schemas"]["Account"];
@@ -72,8 +73,9 @@ function MembersLab({ labId, labRole }: { labId: string; labRole: ReturnType<typ
   const canManage = !!labRole && isStaff(labRole);
 
   const [rows, setRows] = useState<Member[] | null>(null);
-  const [panel, setPanel] = useState<"" | "add" | "import">("");
+  const [panel, setPanel] = useState<"" | "add" | "import" | "slices">("");
   const [secret, setSecret] = useState("");
+  const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [confirmRemove, setConfirmRemove] = useState<Member | null>(null);
   const [confirmReset, setConfirmReset] = useState<Member | null>(null);
@@ -144,6 +146,9 @@ function MembersLab({ labId, labRole }: { labId: string; labRole: ReturnType<typ
         : "Read-only for your role in this lab."}
       actions={canManage ? (
         <>
+          <Button onClick={() => setPanel((p) => (p === "slices" ? "" : "slices"))}>
+            {panel === "slices" ? "Close" : "Bulk slices CSV"}
+          </Button>
           <Button onClick={() => setPanel((p) => (p === "import" ? "" : "import"))}>
             {panel === "import" ? "Close" : "Import CSV"}
           </Button>
@@ -154,7 +159,20 @@ function MembersLab({ labId, labRole }: { labId: string; labRole: ReturnType<typ
       ) : undefined}
     >
       {error && <p className="s13 status-error" role="alert">{error}</p>}
+      {notice && <p className="s13 status-ok" role="status">{notice}</p>}
       {secret && <div className="raw mono break-all" role="status">{secret}</div>}
+      {canManage && panel === "slices" && (
+        <SliceCsvImporter
+          labId={labId}
+          onApplied={(msg) => {
+            invalidateLabCache(labId);
+            setPanel("");
+            setNotice(msg);
+            load();
+          }}
+          onCancel={() => setPanel("")}
+        />
+      )}
       {canManage && panel === "add" && (
         <AddMember
           labId={labId}
@@ -254,18 +272,47 @@ function MemberRow({ labId, m, isAdmin, canManage, onChanged, onRemove, onResetP
   onSwitchRole: (nextRole: StaffLabAccess) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [basePerms, setBasePerms] = useState<Perms>(() => ({ ...m.permissions }));
-  const [baseSlice, setBaseSlice] = useState<string[]>(() => [...m.slice]);
-  const [perms, setPerms] = useState<Perms>(() => ({ ...m.permissions }));
-  const [slice, setSlice] = useState(m.slice.join("\n"));
+  const [draftBasePerms, setDraftBasePerms] = useState<Perms | null>(null);
+  const [draftBaseSlice, setDraftBaseSlice] = useState<string[] | null>(null);
+  const [draftPerms, setDraftPerms] = useState<Perms | null>(null);
+  const [draftSlice, setDraftSlice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [rowErr, setRowErr] = useState("");
   const [savedMsg, setSavedMsg] = useState("");
 
+  const basePerms = draftBasePerms ?? m.permissions;
+  const baseSlice = draftBaseSlice ?? m.slice;
+  const perms = draftPerms ?? m.permissions;
+  const slice = draftSlice ?? m.slice.join("\n");
+
   const sliceList = lines(slice);
-  const permsDirty = !permsEqual(perms, basePerms);
-  const sliceDirty = !slicesEqual(sliceList, baseSlice);
+  const permsDirty = draftPerms !== null && !permsEqual(perms, basePerms);
+  const sliceDirty = draftSlice !== null && !slicesEqual(sliceList, baseSlice);
   const dirty = permsDirty || sliceDirty;
+  const staleWarning =
+    (permsDirty && !permsEqual(m.permissions, basePerms)) ||
+    (sliceDirty && !slicesEqual(m.slice, baseSlice));
+
+  const updatePerms = (updater: (prev: Perms) => Perms): void => {
+    setSavedMsg("");
+    if (draftBasePerms === null) setDraftBasePerms({ ...m.permissions });
+    setDraftPerms((prev) => updater(prev ?? { ...m.permissions }));
+  };
+
+  const updateSlice = (next: string): void => {
+    setSavedMsg("");
+    if (draftBaseSlice === null) setDraftBaseSlice([...m.slice]);
+    setDraftSlice(next);
+  };
+
+  const reloadDraft = (): void => {
+    setDraftBasePerms(null);
+    setDraftBaseSlice(null);
+    setDraftPerms(null);
+    setDraftSlice(null);
+    setRowErr("");
+    setSavedMsg("");
+  };
 
   const saveChanges = async (): Promise<void> => {
     if (!dirty || saving) return;
@@ -280,16 +327,18 @@ function MemberRow({ labId, m, isAdmin, canManage, onChanged, onRemove, onResetP
           body: perms,
         });
         if (res.error) { setRowErr(problemText(res.error)); return; }
-        setBasePerms({ ...perms });
+        setDraftBasePerms({ ...perms });
+        setDraftPerms(null);
         changed = true;
       }
       if (sliceDirty) {
         const res = await client.PUT("/api/labs/{lab_id}/members/{user_id}/slice", {
           params: { path: { lab_id: labId, user_id: m.user.id } },
-          body: { slice: sliceList },
+          body: { slice: sliceList, expected_slice: baseSlice },
         });
         if (res.error) { setRowErr(problemText(res.error)); return; }
-        setBaseSlice(sliceList);
+        setDraftBaseSlice(null);
+        setDraftSlice(null);
         changed = true;
       }
       if (changed) {
@@ -329,14 +378,7 @@ function MemberRow({ labId, m, isAdmin, canManage, onChanged, onRemove, onResetP
         )}
         {canEditStudent && (
           <Button onClick={() => {
-            if (!open) {
-              setBasePerms({ ...m.permissions });
-              setBaseSlice([...m.slice]);
-              setPerms({ ...m.permissions });
-              setSlice(m.slice.join("\n"));
-              setRowErr("");
-              setSavedMsg("");
-            }
+            if (!open) reloadDraft();
             setOpen((v) => !v);
           }}>{open ? "Close" : "Permissions"}</Button>
         )}
@@ -349,7 +391,7 @@ function MemberRow({ labId, m, isAdmin, canManage, onChanged, onRemove, onResetP
           <div className="row wrap gap-2">
             {PERM_FLAGS.map((f) => (
               <button key={f} type="button" className={`tab${perms[f] ? " on" : ""}`} aria-pressed={!!perms[f]}
-                onClick={() => { setSavedMsg(""); setPerms((p) => ({ ...p, [f]: !p[f] })); }}>{f.replace(/_/g, " ")}</button>
+                onClick={() => updatePerms((p) => ({ ...p, [f]: !p[f] }))}>{f.replace(/_/g, " ")}</button>
             ))}
           </div>
           <div className="row wrap gap-3">
@@ -359,24 +401,32 @@ function MemberRow({ labId, m, isAdmin, canManage, onChanged, onRemove, onResetP
                 ariaLabel="Validation mode"
                 value={(perms.validation ?? "off") as ValidationMode}
                 options={VALIDATION_OPTIONS}
-                onChange={(val) => { setSavedMsg(""); setPerms((p) => ({ ...p, validation: val })); }}
+                onChange={(val) => updatePerms((p) => ({ ...p, validation: val }))}
               />
             </div>
             <label className="field">
               <span className="field-lbl">Token budget</span>
               <input className="in num w-120" type="number" min={0} value={perms.token_budget ?? 0}
-                onChange={(e) => { setSavedMsg(""); setPerms((p) => ({ ...p, token_budget: Math.max(0, Number(e.target.value) || 0) })); }} />
+                onChange={(e) => updatePerms((p) => ({ ...p, token_budget: Math.max(0, Number(e.target.value) || 0) }))} />
             </label>
           </div>
           <label className="field">
             <span className="field-lbl">Target slice (IPs/CIDRs, one per line)</span>
             <textarea className="in mono" rows={2} value={slice}
               placeholder="No targets assigned — student cannot scan until you add targets"
-              onChange={(e) => { setSavedMsg(""); setSlice(e.target.value); }} />
+              onChange={(e) => updateSlice(e.target.value)} />
             {sliceList.length === 0 && (
-              <span className="s12 t3">No targets assigned — student cannot scan until you add targets.</span>
+              <span className="s12 t3">No targets assigned — student cannot scan until you add targets (read-only).</span>
             )}
           </label>
+          {staleWarning && (
+            <div className="row wrap gap-2" role="alert">
+              <span className="s13 status-error">
+                This student&apos;s slice or permissions changed elsewhere. Reload to avoid overwriting newer edits.
+              </span>
+              <Button variant="g" onClick={reloadDraft}>Reload latest</Button>
+            </div>
+          )}
           {rowErr && <p className="s13 status-error" role="alert">{rowErr}</p>}
           {savedMsg && <p className="s13 status-ok" role="status">{savedMsg}</p>}
           <div className="row wrap gap-1-5">
@@ -482,7 +532,7 @@ function AddMember({ labId, isAdmin, onDone }: { labId: string; isAdmin: boolean
         {effectiveAccess === "student" && (
           <>
             <label className="field">
-              <span className="field-lbl">Initial target slice (optional, defaults to lab scope)</span>
+              <span className="field-lbl">Initial target slice (optional — follows lab policy, empty by default)</span>
               <textarea
                 className="in mono"
                 rows={2}

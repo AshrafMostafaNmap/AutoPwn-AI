@@ -1,18 +1,19 @@
 {
   "name": "autopwn-dashboard",
   "private": true,
-  "version": "3.0.0",
+  "version": "3.1.0",
   "type": "module",
   "description": "AutoPwn v3 dashboard: chat-first agent workspace + supervisor/student screens",
   "scripts": {
     "dev": "vite",
     "gen": "openapi-typescript openapi.json -o src/shared/api/schema.d.ts",
+    "schema:check": "node scripts/check-schema.mjs",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.e2e.json --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
     "build": "tsc --noEmit && vite build",
     "size": "node scripts/size.mjs",
-    "gate": "npm run typecheck && npm run lint && npm run test && npm run build && npm run size",
+    "gate": "npm run schema:check && npm run typecheck && npm run lint && npm run test && npm run build && npm run size",
     "e2e": "playwright test"
   },
   "dependencies": {

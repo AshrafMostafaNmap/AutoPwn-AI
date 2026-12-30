@@ -83,7 +83,7 @@ export function ErrorCard({
       <p className="s13 t2 err-card-summary">{parsed.summary}</p>
       {parsed.hasTechnical && (
         <div className="err-card-tech col">
-          <div className="row" style={{ gap: 6 }}>
+          <div className="row chat-gap-6">
             <button
               type="button"
               className="err-card-toggle s12"
@@ -92,8 +92,7 @@ export function ErrorCard({
             >
               <span>{open ? "Hide technical details" : "Technical details"}</span>
               <span
-                className="err-card-chev"
-                style={{ transform: `rotate(${open ? 180 : 0}deg)` }}
+                className={`err-card-chev${open ? " open" : ""}`}
                 aria-hidden="true"
               >
                 <Icon path={PATHS.down} size={13} />
@@ -103,8 +102,7 @@ export function ErrorCard({
             {open && (
               <button
                 type="button"
-                className="code-cp row s12"
-                style={{ gap: 4 }}
+                className="code-cp row s12 chat-gap-4"
                 onClick={copyDetails}
                 aria-label={copied ? "Copied error details" : "Copy error details"}
               >

@@ -378,12 +378,19 @@ fi
 cd "$HERE"
 
 # ---- host prerequisites & preflight checks ----
-if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>&1 || ! command -v python3 >/dev/null 2>&1; then
-  install_base_packages
+if [ -n "$OFFLINE_IMAGES" ]; then
+  for bin in docker openssl curl python3; do
+    command -v "$bin" >/dev/null 2>&1 || die "offline install requires host prerequisite '$bin' to be pre-installed"
+  done
+  docker compose version >/dev/null 2>&1 || die "offline install requires the Docker Compose plugin to be pre-installed"
+else
+  if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>&1 || ! command -v python3 >/dev/null 2>&1; then
+    install_base_packages
+  fi
+  for bin in openssl curl python3; do
+    command -v "$bin" >/dev/null 2>&1 || die "required tool missing: $bin"
+  done
 fi
-for bin in openssl curl python3; do
-  command -v "$bin" >/dev/null 2>&1 || die "required tool missing: $bin"
-done
 
 if docker info >/dev/null 2>&1; then DOCKER="docker"; else DOCKER="sudo docker"; fi
 
@@ -629,6 +636,21 @@ if [ -n "$OFFLINE_IMAGES" ]; then
     gunzip -c "$OFFLINE_IMAGES" | $DOCKER load
   else
     $DOCKER load -i "$OFFLINE_IMAGES"
+  fi
+  OFFLINE_REQUIRED=(
+    "${AUTOPWN_IMAGE:-autopwn-server:latest}"
+    "${AUTOPWN_WORKER_IMAGE:-autopwn-worker:latest}"
+    "postgres:16.16-alpine"
+    "redis:7.4.11-alpine"
+  )
+  [ "$WITH_PROXY" = 1 ] && OFFLINE_REQUIRED+=("${AUTOPWN_BROWSER_IMAGE:-autopwn-browser:v1.66.1}")
+  [ "$WITH_LAB" = 1 ] && OFFLINE_REQUIRED+=("autopwn-lab:v1" "bkimminich/juice-shop:v18.0.0")
+  OFFLINE_MISSING=()
+  for req_img in "${OFFLINE_REQUIRED[@]}"; do
+    $DOCKER image inspect "$req_img" >/dev/null 2>&1 || OFFLINE_MISSING+=("$req_img")
+  done
+  if [ "${#OFFLINE_MISSING[@]}" -gt 0 ]; then
+    die "offline archive is missing required image(s) for selected profile: ${OFFLINE_MISSING[*]}"
   fi
 elif [ "$USE_PREBUILT" = 1 ] && [ "$BUILD" = 0 ]; then
   if [ "$REPAIR" = 1 ] && [ "$IMAGE_TAG_SET" = 0 ] \

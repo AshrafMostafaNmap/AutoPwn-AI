@@ -1709,6 +1709,15 @@
             ],
             "title": "Rate",
             "type": "string"
+          },
+          "student_slice_policy": {
+            "default": "isolated",
+            "enum": [
+              "isolated",
+              "lab_scope"
+            ],
+            "title": "Student Slice Policy",
+            "type": "string"
           }
         },
         "required": [
@@ -1760,6 +1769,15 @@
               "aggressive"
             ],
             "title": "Rate",
+            "type": "string"
+          },
+          "student_slice_policy": {
+            "default": "isolated",
+            "enum": [
+              "isolated",
+              "lab_scope"
+            ],
+            "title": "Student Slice Policy",
             "type": "string"
           }
         },
@@ -3990,7 +4008,8 @@
               "auto_approve_intrusive": false,
               "autonomy_mode": "supervised",
               "notes": "",
-              "rate": "balanced"
+              "rate": "balanced",
+              "student_slice_policy": "isolated"
             }
           },
           "scope": {
@@ -6408,9 +6427,229 @@
         "title": "SkillWrite",
         "type": "object"
       },
+      "SliceBatchApplyIn": {
+        "additionalProperties": false,
+        "properties": {
+          "csv": {
+            "maxLength": 1000000,
+            "minLength": 1,
+            "title": "Csv",
+            "type": "string"
+          },
+          "snapshot_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Snapshot Hash",
+            "type": "string"
+          }
+        },
+        "required": [
+          "csv",
+          "snapshot_hash"
+        ],
+        "title": "SliceBatchApplyIn",
+        "type": "object"
+      },
+      "SliceBatchApplyOut": {
+        "properties": {
+          "cleared": {
+            "title": "Cleared",
+            "type": "integer"
+          },
+          "snapshot_hash": {
+            "title": "Snapshot Hash",
+            "type": "string"
+          },
+          "unchanged": {
+            "title": "Unchanged",
+            "type": "integer"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "updated",
+          "cleared",
+          "unchanged",
+          "snapshot_hash"
+        ],
+        "title": "SliceBatchApplyOut",
+        "type": "object"
+      },
+      "SliceBatchPreviewIn": {
+        "additionalProperties": false,
+        "properties": {
+          "csv": {
+            "maxLength": 1000000,
+            "minLength": 1,
+            "title": "Csv",
+            "type": "string"
+          }
+        },
+        "required": [
+          "csv"
+        ],
+        "title": "SliceBatchPreviewIn",
+        "type": "object"
+      },
+      "SliceBatchPreviewOut": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/SliceBatchRowOut"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "snapshot_hash": {
+            "title": "Snapshot Hash",
+            "type": "string"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/SliceBatchSummaryOut"
+          },
+          "valid": {
+            "title": "Valid",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "valid",
+          "snapshot_hash",
+          "rows",
+          "summary"
+        ],
+        "title": "SliceBatchPreviewOut",
+        "type": "object"
+      },
+      "SliceBatchRowOut": {
+        "properties": {
+          "action": {
+            "enum": [
+              "update",
+              "clear",
+              "unchanged",
+              "error"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "current_slice": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Current Slice",
+            "type": "array"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "next_slice": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Next Slice",
+            "type": "array"
+          },
+          "row_number": {
+            "title": "Row Number",
+            "type": "integer"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          },
+          "warning": {
+            "default": "",
+            "title": "Warning",
+            "type": "string"
+          }
+        },
+        "required": [
+          "row_number",
+          "username",
+          "user_id",
+          "current_slice",
+          "next_slice",
+          "action",
+          "errors"
+        ],
+        "title": "SliceBatchRowOut",
+        "type": "object"
+      },
+      "SliceBatchSummaryOut": {
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "integer"
+          },
+          "cleared": {
+            "title": "Cleared",
+            "type": "integer"
+          },
+          "errors": {
+            "title": "Errors",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "unchanged": {
+            "title": "Unchanged",
+            "type": "integer"
+          },
+          "valid": {
+            "title": "Valid",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "valid",
+          "changed",
+          "unchanged",
+          "cleared",
+          "errors"
+        ],
+        "title": "SliceBatchSummaryOut",
+        "type": "object"
+      },
       "SliceChange": {
         "additionalProperties": false,
         "properties": {
+          "expected_slice": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                "maxItems": 256,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Slice"
+          },
           "slice": {
             "items": {
               "maxLength": 500,
@@ -7014,7 +7253,7 @@
   },
   "info": {
     "title": "AutoPwn",
-    "version": "3.0.0"
+    "version": "3.1.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -14738,6 +14977,240 @@
           }
         ],
         "summary": "Import Members",
+        "tags": [
+          "labs"
+        ]
+      }
+    },
+    "/api/labs/{lab_id}/members/slices/apply": {
+      "post": {
+        "operationId": "apply_member_slices",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lab_id",
+            "required": true,
+            "schema": {
+              "title": "Lab Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SliceBatchApplyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SliceBatchApplyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Apply Member Slices",
+        "tags": [
+          "labs"
+        ]
+      }
+    },
+    "/api/labs/{lab_id}/members/slices/preview": {
+      "post": {
+        "operationId": "preview_member_slices",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lab_id",
+            "required": true,
+            "schema": {
+              "title": "Lab Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SliceBatchPreviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SliceBatchPreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Preview Member Slices",
         "tags": [
           "labs"
         ]

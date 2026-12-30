@@ -121,6 +121,177 @@ def test_backup_uses_project_name_and_verifies_archives():
         assert cmd_name in usage_line, f"fallback usage missing {cmd_name}"
     assert ".elastic-10gb-on" in text
     assert "compose.elastic-10gb.yaml" in text
+    assert 'readlink -f "${BASH_SOURCE[0]}"' in text
+
+
+@pytest.mark.skipif(not HAS_BASH, reason="bash not available")
+def test_autopwn_server_resolves_symlink_target_directory(tmp_path: Path):
+    fake_repo = tmp_path / "repo"
+    server_dir = fake_repo / "deploy" / "server"
+    server_dir.mkdir(parents=True)
+    script_copy = server_dir / "autopwn-server"
+    script_copy.write_text(SERVER_CLI.read_text(encoding="utf-8"), encoding="utf-8")
+    script_copy.chmod(0o755)
+    (server_dir / "compose.yaml").write_text("services: {}\n", encoding="utf-8")
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    symlink_path = bin_dir / "autopwn-server"
+    symlink_path.symlink_to(script_copy)
+
+    # Stub docker so compose calls print the resolved working directory without invoking a daemon.
+    docker_stub = bin_dir / "docker"
+    docker_stub.write_text(
+        "#!/usr/bin/env bash\n"
+        "if [ \"${1:-}\" = info ]; then exit 0; fi\n"
+        "printf 'PWD=%s ARGS=%s\\n' \"$PWD\" \"$*\"\n",
+        encoding="utf-8",
+    )
+    docker_stub.chmod(0o755)
+
+    res = subprocess.run(
+        [str(symlink_path), "status"],
+        cwd=str(tmp_path),
+        env={"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(tmp_path)},
+        capture_output=True,
+        text=True,
+    )
+    assert res.returncode == 0, res.stderr
+    assert f"PWD={server_dir.resolve()}" in res.stdout
+    assert "compose -f compose.yaml ps" in res.stdout
+
+
+@pytest.mark.skipif(not HAS_BASH, reason="bash not available")
+def test_backup_encrypt_fails_fast_without_passphrase_and_cleans_plaintext_on_error(tmp_path: Path):
+    fake_repo = tmp_path / "repo"
+    server_dir = fake_repo / "deploy" / "server"
+    server_dir.mkdir(parents=True)
+    script_copy = server_dir / "autopwn-server"
+    script_copy.write_text(SERVER_CLI.read_text(encoding="utf-8"), encoding="utf-8")
+    script_copy.chmod(0o755)
+    (server_dir / "compose.yaml").write_text("services: {}\n", encoding="utf-8")
+    (server_dir / ".env").write_text("COMPOSE_PROJECT_NAME=autopwntest\n", encoding="utf-8")
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    docker_log = tmp_path / "docker.log"
+    docker_stub = bin_dir / "docker"
+    docker_stub.write_text(
+        "#!/usr/bin/env bash\n"
+        f"echo \"$*\" >> '{docker_log}'\n"
+        "if [ \"${1:-}\" = info ]; then exit 0; fi\n"
+        "if [ \"${1:-}\" = compose ] && printf '%s' \"$*\" | grep -q pg_dump; then\n"
+        "  printf 'CREATE TABLE t(id int);\\n'\n"
+        "  exit 0\n"
+        "fi\n"
+        "if [ \"${1:-}\" = run ]; then\n"
+        "  tmpd=$(mktemp -d); mkdir -p \"$tmpd/llm\"; echo ok > \"$tmpd/llm/x\"; tar -czf - -C \"$tmpd\" llm; rm -rf \"$tmpd\"\n"
+        "  exit 0\n"
+        "fi\n"
+        "exit 0\n",
+        encoding="utf-8",
+    )
+    docker_stub.chmod(0o755)
+
+    # 1. Missing AUTOPWN_BACKUP_PASSPHRASE fails fast BEFORE touching dest or calling pg_dump.
+    out_missing = tmp_path / "backup-missing-pass"
+    res_missing = subprocess.run(
+        [str(script_copy), "backup", str(out_missing), "--encrypt"],
+        cwd=str(tmp_path),
+        env={"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(tmp_path)},
+        capture_output=True,
+        text=True,
+    )
+    assert res_missing.returncode == 2
+    assert "AUTOPWN_BACKUP_PASSPHRASE is required" in res_missing.stderr
+    assert not out_missing.exists()
+    assert not docker_log.exists() or "pg_dump" not in docker_log.read_text(encoding="utf-8")
+
+    # 2. Failed openssl mid-encryption cleans up all plaintext dumps and .env.
+    bad_openssl = bin_dir / "openssl"
+    bad_openssl.write_text("#!/usr/bin/env bash\nexit 1\n", encoding="utf-8")
+    bad_openssl.chmod(0o755)
+    out_fail = tmp_path / "backup-enc-fail"
+    res_fail = subprocess.run(
+        [str(script_copy), "backup", str(out_fail), "--encrypt"],
+        cwd=str(tmp_path),
+        env={
+            "PATH": f"{bin_dir}:/usr/bin:/bin",
+            "HOME": str(tmp_path),
+            "AUTOPWN_BACKUP_PASSPHRASE": "test-passphrase-1234",
+        },
+        capture_output=True,
+        text=True,
+    )
+    assert res_fail.returncode != 0
+    for plain in ("autopwn.sql.gz", "autopwn_data.tar.gz", ".env"):
+        assert not (out_fail / plain).exists(), f"plaintext {plain} leaked after encryption error"
+
+    # 3. Real openssl encrypted backup + SHA256SUMS + decrypt roundtrip succeeds cleanly.
+    bad_openssl.unlink()
+    out_ok = tmp_path / "backup-enc-ok"
+    res_ok = subprocess.run(
+        [str(script_copy), "backup", str(out_ok), "--encrypt"],
+        cwd=str(tmp_path),
+        env={
+            "PATH": f"{bin_dir}:/usr/bin:/bin",
+            "HOME": str(tmp_path),
+            "AUTOPWN_BACKUP_PASSPHRASE": "test-passphrase-1234",
+        },
+        capture_output=True,
+        text=True,
+    )
+    assert res_ok.returncode == 0, res_ok.stderr
+    for enc_name in ("autopwn.sql.gz.enc", "autopwn_data.tar.gz.enc", ".env.enc"):
+        assert (out_ok / enc_name).is_file()
+        assert not (out_ok / enc_name.removesuffix(".enc")).exists()
+    verify = subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=str(out_ok), capture_output=True, text=True)
+    assert verify.returncode == 0, verify.stderr
+    # Decrypt SQL dump and confirm synthetic SQL roundtripped intact.
+    dec = subprocess.run(
+        [
+            "bash", "-c",
+            "openssl enc -d -aes-256-cbc -pbkdf2 -pass env:AUTOPWN_BACKUP_PASSPHRASE "
+            f"-in '{(out_ok / 'autopwn.sql.gz.enc').as_posix()}' | gunzip -c",
+        ],
+        env={"PATH": "/usr/bin:/bin", "AUTOPWN_BACKUP_PASSPHRASE": "test-passphrase-1234"},
+        capture_output=True,
+        text=True,
+    )
+    assert dec.returncode == 0, dec.stderr
+    assert "CREATE TABLE t(id int);" in dec.stdout
+
+
+@pytest.mark.skipif(not HAS_BASH, reason="bash not available")
+def test_pack_release_rejects_incomplete_offline_image_set(tmp_path: Path):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    # Stub docker that claims only postgres is present, missing autopwn-server & others.
+    docker_stub = bin_dir / "docker"
+    docker_stub.write_text(
+        "#!/usr/bin/env bash\n"
+        "if [ \"${1:-}\" = info ]; then exit 0; fi\n"
+        "if [ \"${1:-}\" = image ] && [ \"${2:-}\" = inspect ]; then\n"
+        "  [ \"${3:-}\" = 'postgres:16.16-alpine' ] && exit 0 || exit 1\n"
+        "fi\n"
+        "exit 1\n",
+        encoding="utf-8",
+    )
+    docker_stub.chmod(0o755)
+
+    out_dir = tmp_path / "release-incomplete"
+    res = subprocess.run(
+        ["bash", str(PACK_SH), str(out_dir), "--profile", "university"],
+        cwd=str(ROOT),
+        env={"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(tmp_path)},
+        capture_output=True,
+        text=True,
+    )
+    assert res.returncode != 0
+    assert "incomplete offline image set" in res.stderr
+    assert "autopwn-server:latest" in res.stderr
+    assert not out_dir.exists()
+    assert not (out_dir / "SHA256SUMS").exists()
 
 
 @pytest.mark.skipif(not HAS_BASH, reason="bash not available")

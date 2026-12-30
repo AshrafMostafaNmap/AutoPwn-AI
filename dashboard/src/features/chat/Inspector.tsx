@@ -282,13 +282,13 @@ export function Inspector({
         <span className="sp" />
         <button type="button" className="ib" aria-label="Close inspector panel" onClick={onClose}><Icon path={ICONS_EXTRA.x} /></button>
       </div>
-      <div className="scroll" style={{ flex: 1, padding: "8px 12px 20px" }}>
+      <div className="scroll insp-scroll">
         {tab === "plan" && (!plan || allTasks.length === 0
-          ? <p className="s13 t3" style={{ padding: "8px 10px" }}>The plan appears here once the agent proposes one.</p>
+          ? <p className="s13 t3 insp-pad">The plan appears here once the agent proposes one.</p>
           : (
             <>
               <div className="col insp-plan-head">
-                <div className="row wrap gap-2" style={{ alignItems: "center" }}>
+                <div className="row wrap gap-2">
                   <span className="sb s13">Plan</span>
                   {planRev > 0 && <span className="chip mono s12">Rev {planRev}</span>}
                   <span className={`chip s12 num${awaitingPlan ? " warn" : " ac"}`}>
@@ -298,7 +298,7 @@ export function Inspector({
                 {plan.goal && <p className="s13 t2">{plan.goal}</p>}
                 <PlanDiffNote store={store} />
                 {canApprove && editingPlan && (
-                  <form onSubmit={submitRevision} className="col" style={{ gap: 6, marginTop: 2 }}>
+                  <form onSubmit={submitRevision} className="col insp-form-row">
                     <input
                       ref={revInputRef}
                       className="in s13"
@@ -307,7 +307,7 @@ export function Inspector({
                       value={revNote}
                       onChange={(e) => setRevNote(e.target.value)}
                     />
-                    <div className="row" style={{ gap: 6 }}>
+                    <div className="row chat-gap-6">
                       <Button variant="p" type="submit" disabled={!revNote.trim() || sessionStatus === "running"}>
                         Send revision
                       </Button>
@@ -318,7 +318,7 @@ export function Inspector({
                   </form>
                 )}
                 {awaitingPlan && canApprove && !editingPlan && onApprove && (
-                  <div className="row wrap" style={{ gap: 6, marginTop: 2 }}>
+                  <div className="row wrap insp-form-row">
                     <Button variant="p" type="button" disabled={sessionStatus === "running"} onClick={() => onApprove(planRev)}>
                       Approve plan
                     </Button>
@@ -332,14 +332,14 @@ export function Inspector({
                   </div>
                 )}
                 {!awaitingPlan && canApprove && !editingPlan && onRequestPlanChange && (
-                  <div className="row" style={{ gap: 6, marginTop: 2 }}>
+                  <div className="row insp-form-row">
                     <Button variant="g" type="button" onClick={() => setEditingPlan(true)}>Revise plan</Button>
                   </div>
                 )}
               </div>
               {plan.phases.map((ph) => (
                 <section key={ph.title} className="ph">
-                  <h3 className="s12 t3" style={{ fontWeight: 500, padding: "0 10px 4px" }}>{ph.title}</h3>
+                  <h3 className="s12 t3 insp-ph-title">{ph.title}</h3>
                   <ol>
                     {ph.tasks.map((t) => (
                       <TaskRow key={t.id} task={t} runs={runs.filter((r) => r.task_ref === t.id)} sessionId={sessionId}
@@ -351,7 +351,7 @@ export function Inspector({
             </>
           ))}
         {tab === "browser" && (
-          <Suspense fallback={<div className="s13 t3" style={{ padding: "12px 10px" }}>Loading browser panel…</div>}>
+          <Suspense fallback={<div className="s13 t3 insp-pad-lg">Loading browser panel…</div>}>
             <BrowserPanel
               sessionId={sessionId}
               runs={runs}
@@ -361,11 +361,11 @@ export function Inspector({
           </Suspense>
         )}
         {tab === "http" && (
-          <div className="col" style={{ gap: 14 }}>
+          <div className="col chat-gap-14">
             {runs.some((r) => r.screenshot_ref) && (
-              <section className="col" style={{ gap: 8, padding: "4px 2px 10px", borderBottom: "1px solid var(--line)" }}>
-                <h3 className="s12 t3" style={{ fontWeight: 500, padding: "0 8px" }}>Browser screenshots</h3>
-                <div className="col" style={{ gap: 8 }}>
+              <section className="col insp-shots-sec">
+                <h3 className="s12 t3 insp-shots-title">Browser screenshots</h3>
+                <div className="col chat-gap-8">
                   {runs.filter((r) => r.screenshot_ref).slice(-6).reverse().map((r) => (
                     <ArtifactImage key={r.id} sessionId={sessionId} sha={r.screenshot_ref!} label={r.tool} shots={shots} compact />
                   ))}
@@ -381,12 +381,12 @@ export function Inspector({
           </div>
         )}
         {tab === "context" && (
-          <div className="col" style={{ gap: 14, padding: "8px 10px" }}>
+          <div className="col insp-ctx-body">
             <div className="kv">
               <span>Lab</span><span className="el">{labName || "—"}</span>
               <span>Mode</span><span>{MODE_LABEL[mode] ?? mode}</span>
               <span>Autonomy</span>
-              <span className="col" style={{ gap: 2 }}>
+              <span className="col chat-gap-2">
                 <span>{autonomyLabel(effectiveAutonomy)}</span>
                 {autoApproveIntrusive && (
                   <span className="chip s12">auto-approve intrusive</span>
@@ -451,7 +451,7 @@ export function Inspector({
                     ? `Model context window: ${Math.round(modelContextTokens / 1000)}k tokens (auto-compacts at this budget).`
                     : "Auto-compacts at this budget (separate from the full model context window)."}
                 </span>
-                <div className="row" style={{ gap: 6, marginTop: 2 }}>
+                <div className="row insp-form-row">
                   <span className="s12 t3 sp">
                     {context.has_summary ? `Smart summary active (${context.compacted_messages} turns folded)` : "No compaction needed yet"}
                   </span>

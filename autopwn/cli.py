@@ -168,6 +168,62 @@ def _seed_range(args: argparse.Namespace) -> int:
     return 0
 
 
+def _reset_student_slices(args: argparse.Namespace) -> int:
+    """Preview, atomically apply (once), or verify-restore the global student slice reset."""
+    import json
+
+    from .services import slices
+    from .services.core import Actor
+
+    core = _core()
+    actor = Actor("", "cli", "admin", "CLI", kind="system")
+    if args.preview:
+        prev = slices.preview_global_student_slice_reset(core)
+        print(json.dumps({
+            "already_completed": prev.already_completed,
+            "snapshot_hash": prev.snapshot_hash,
+            "total_students": prev.total_students,
+            "non_empty_students": prev.non_empty_students,
+            "labs": [
+                {
+                    "lab_id": row.lab_id,
+                    "lab_name": row.lab_name,
+                    "student_count": row.student_count,
+                    "non_empty_count": row.non_empty_count,
+                }
+                for row in prev.labs
+            ],
+        }, indent=2))
+        return 0
+    if args.apply:
+        if not args.snapshot_hash or not args.backup:
+            print("--apply requires both --snapshot-hash and --backup", file=sys.stderr)
+            return 2
+        res = slices.apply_global_student_slice_reset(core, actor, args.snapshot_hash, Path(args.backup))
+        print(json.dumps({
+            "snapshot_hash": res.snapshot_hash,
+            "reset_students": res.reset_students,
+            "non_empty_cleared": res.non_empty_cleared,
+            "labs_affected": res.labs_affected,
+            "backup_path": res.backup_path,
+            "backup_sha256": res.backup_sha256,
+        }, indent=2))
+        return 0
+    if args.restore:
+        res = slices.restore_student_slices_from_backup(
+            core, actor, Path(args.restore), allow_overwrite_newer=bool(args.allow_overwrite_newer),
+        )
+        print(json.dumps({
+            "restored": res.restored,
+            "unchanged": res.unchanged,
+            "skipped": res.skipped,
+            "backup_sha256": res.backup_sha256,
+        }, indent=2))
+        return 0
+    print("specify one of --preview, --apply, or --restore", file=sys.stderr)
+    return 2
+
+
 def _core():
     from .services.core import Core
     return Core.open(Settings.from_env())
@@ -195,6 +251,18 @@ def _parser() -> argparse.ArgumentParser:
     seed.add_argument("--admin", default="admin", metavar="USERNAME")
     seed.add_argument("--name", default="Cyber Range", metavar="LAB_NAME")
     seed.set_defaults(run=_seed_range)
+    reset_slices = commands.add_parser(
+        "reset-student-slices",
+        help="one-time audited reset (or verified restore) of all student slices across labs",
+    )
+    mode = reset_slices.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--preview", action="store_true", help="list affected student memberships and snapshot hash")
+    mode.add_argument("--apply", action="store_true", help="apply one-time reset (requires --snapshot-hash and --backup)")
+    mode.add_argument("--restore", metavar="BACKUP_JSON", help="restore student slices from a verified backup file")
+    reset_slices.add_argument("--snapshot-hash", default="", help="64-char SHA-256 snapshot hash from --preview")
+    reset_slices.add_argument("--backup", default="", help="path to write mode-0600 pre-reset backup JSON")
+    reset_slices.add_argument("--allow-overwrite-newer", action="store_true", help="overwrite non-empty slices on restore")
+    reset_slices.set_defaults(run=_reset_student_slices)
     data = commands.add_parser("data", help="offline vulnerability data (NVD, CISA KEV, EPSS)")
     actions = data.add_subparsers(required=True, metavar="action")
     update = actions.add_parser("update", help="download the feeds, or import them from a folder")

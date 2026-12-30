@@ -1,6 +1,6 @@
 # Architectural Decision Records (`G1`–`G98`)
 
-> All decisions below are implemented across [00 Overview](00-overview.md), [01 System](01-system.md), [02 Data Model](02-data.md), [03 API & Roles](03-api-and-roles.md), and [04 Agent, Proxy & Browser](04-agent.md). Where an earlier decision was superseded by a later ADR, the superseding ID is noted explicitly.
+> Curated summary of active and superseded architectural decisions implemented across [00 Overview](00-overview.md), [01 System](01-system.md), [02 Data Model](02-data.md), [03 API & Roles](03-api-and-roles.md), and [04 Agent, Proxy & Browser](04-agent.md). Historical numbering is preserved (retired/unassigned numbers such as `G15`, `G22`, `G30`–`G31`, `G51`, `G68`–`G69` are intentionally not reused), and superseding IDs are noted explicitly.
 
 ## Core Platform & Governance (`G1`–`G43`)
 
@@ -8,7 +8,7 @@
 |---|---|---|
 | **G1** | Accepted | Display raw **CVSS** (driving severity `band`) alongside computed **`risk_score = CVSS × criticality × exposure`** (weights `<= 1.0`, unset = `1.0`) for in-lab prioritization. |
 | **G2** | Accepted | English-only UI, code, comments, docs, and commit messages. |
-| **G3** | Accepted | Generate strict TypeScript API types directly from FastAPI OpenAPI (`openapi-typescript` + `test_openapi_drift.py`). |
+| **G3** | Accepted | Generate strict TypeScript API types directly from FastAPI OpenAPI (`openapi-typescript`, `test_openapi_drift.py`, and `npm run schema:check`). |
 | **G4** | Accepted | Keep brand logos in `design/logo/` and keep private planning notes git-ignored. |
 | **G5 / G6** | Accepted | Unified `POST /api/auth/login` with username + password for all roles; legacy PIN authentication removed; temporary student passwords force rotation (`must_change`). |
 | **G7** | Accepted | JWT access token 10 min; refresh session 12 h; idle timeout 15 min. |
@@ -31,7 +31,7 @@
 
 | ID | Status | Decision |
 |---|---|---|
-| **G44 / G45** | Accepted | Remove standalone threat-intel module to focus on the 9-stage pipeline + agent; provide one-command `install.sh` + `autopwn-server` CLI. |
+| **G44 / G45** | Accepted | Remove standalone threat-intel module to focus on the 8-stage scan pipeline (plus separate reporting service) and agent; provide one-command `install.sh` + `autopwn-server` CLI. |
 | **G46** | Superseded by **G71** | Light theme is default; dark theme available via toggle. |
 | **G47–G50** | Accepted | Real policy-governed chat-first pentest agent in an isolated `agent` container; curated worker tools (zero raw shell); authenticated MCP server reusing the shared `toolkit`. |
 | **G52–G66** | Accepted | Chat-first workspace with `plan`/`execute`/`validate` modes, right-hand Tasks/HTTP/Browser/Context inspector, `mitmproxy` (`ProxyGate`, Tier B), isolated Playwright Chromium (Tier C), per-user token budgets, and per-user isolation. |
@@ -54,7 +54,7 @@
 | ID | Status | Decision |
 |---|---|---|
 | **G88** | Superseded by **G93** | Previously disabled chat for `admin` — superseded by `G93` restoring full `admin` superuser access. |
-| **G89** | Accepted | Strict failover classification: switch only on transport/5xx/timeout/empty-stream errors (with 1 last-resort retry); never fail over on refusals or invalid-request errors. |
+| **G89** | Accepted | Strict failover classification: switch only on transport/5xx/timeout/empty-stream errors (final provider receives its initial attempt plus up to 3 retries with default `5 s`, `10 s`, `15 s` backoffs for eligible errors); never fail over on refusals or invalid-request errors. |
 | **G90** | Accepted | Event-driven waiting (`waiting_on`) + worker wakeup (`resume_after_run`) + `beat` backstop (`resume_stranded`) instead of polling `tool_status`. |
 | **G91** | Accepted | Adaptive light/dark brand `favicon.svg` wired into `dashboard/index.html`. |
 | **G92** | Accepted | Student lab discovery (`GET /api/catalog`) and join requests (`lab_requests`, forward migration `0002_lab_requests.py`, 29 tables); pending requests grant zero lab visibility (`404`). |

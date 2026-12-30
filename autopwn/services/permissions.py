@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from ..db.tables import Lab, LabAccess, User, UserPermissionOverride
 from ..domain import RulesOfEngagement, TimeWindow, from_dict
+from ..domain.scope import Scope
 from . import audit
 from .access import AUTONOMY_MODES, MATRIX, ROLES, Permissions, rule
 from .core import Actor, Core
@@ -35,6 +36,8 @@ READ_ONLY_ACTIONS: frozenset[str] = frozenset({
     "password.change_own",
 })
 MUTATING_ACTIONS: frozenset[str] = frozenset(MATRIX) - READ_ONLY_ACTIONS
+_ACCOUNT_LEVEL_MUTATING: frozenset[str] = frozenset({"lab.request", "tokens.manage", "skills.manage_personal"})
+_EMPTY_SLICE_BLOCKED_ACTIONS: frozenset[str] = MUTATING_ACTIONS - _ACCOUNT_LEVEL_MUTATING
 VALID_EFFECTS: tuple[str, ...] = ("allow", "deny")
 _ROLE_CEILING: dict[str, str] = {
     "admin": "all",
@@ -229,6 +232,25 @@ def _apply_student_lab_bounds(
         _block("tools.intrusive", "lab_roe")
 
 
+def _apply_empty_slice_bounds(
+    actions: dict[str, str],
+    sources: dict[str, str],
+    lab: Lab,
+    member: LabAccess,
+) -> None:
+    scope = Scope(
+        lab.scope.get("in_scope", []),
+        lab.scope.get("out_of_scope", []),
+        list(member.slice),
+    )
+    if scope.has_effective_targets():
+        return
+    for action in _EMPTY_SLICE_BLOCKED_ACTIONS:
+        if actions.get(action, "none") != "none":
+            actions[action] = "none"
+            sources[action] = "empty_slice"
+
+
 def effective_permissions(
     s: Session,
     actor: Actor,
@@ -283,13 +305,14 @@ def effective_permissions(
     for action, ov in active_ov.items():
         actions[action], sources[action] = _apply_override(eff_role, action, actions[action], ov.effect)
 
-    # Step 7: student lab_access.permissions & RoE.
+    # Step 7: student lab_access.permissions, RoE, and effective non-empty slice (F01).
     mode, auto_int = _autonomy_fields(lab_row)
     window_open = from_dict(TimeWindow, lab_row.window).contains(ts) if (lab_row and lab_row.window) else True
     if lab_row is not None and eff_role == "student" and member is not None:
         perms = Permissions.parse(member.permissions)
         roe = from_dict(RulesOfEngagement, lab_row.roe)
         _apply_student_lab_bounds(actions, sources, perms, roe)
+        _apply_empty_slice_bounds(actions, sources, lab_row, member)
 
     return EffectivePermissions(
         user_id=user.id,
@@ -331,6 +354,11 @@ def require_permission(
     eff = effective_permissions(s, actor, lab_id, now=now)
     if not eff.allows(action):
         src = eff.sources.get(action)
+        if src == "empty_slice":
+            raise Forbidden(
+                "no target slice is assigned in this lab; access is read-only until a supervisor assigns targets",
+                "no_slice_assigned",
+            )
         if src == "lab_permissions":
             raise Forbidden(f"your permissions in this lab do not allow this ({action})", "not_permitted")
         raise Forbidden(f"your role does not allow this ({action})", "forbidden")

@@ -107,8 +107,7 @@ const Bubble = memo(function Bubble({ m, sessionId }: { m: AgentMessage; session
         <div className={`msg-act${copied ? " copied" : ""}`}>
           <button
             type="button"
-            className="code-cp row s12"
-            style={{ gap: 4 }}
+            className="code-cp row s12 chat-gap-4"
             onClick={copy}
             aria-label={copied ? "Copied message" : "Copy message"}
           >
@@ -191,23 +190,23 @@ const StepRow = memo(function StepRow({
   const failed = step.status === "failed";
   const dur = running ? "" : formatDuration(step.durationMs);
   return (
-    <div className="col" style={{ gap: 6 }}>
+    <div className="col chat-gap-6">
       <button type="button" className="tl rise" onClick={onInspect}>
-        <span className="ic" style={failed ? { color: "var(--bad)" } : undefined}>
+        <span className={`ic${failed ? " chat-bad" : ""}`}>
           {running ? <span className="dot run" /> : <Icon path={failed ? ICONS_EXTRA.x : ICONS_EXTRA.check} size={16} />}
         </span>
-        <span className={`el sp${running ? " sh" : ""}`} style={failed ? { color: "var(--bad)" } : undefined}>
+        <span className={`el sp${running ? " sh" : ""}${failed ? " chat-bad" : ""}`}>
           {stepLabel(step)}
         </span>
         {running ? <ElapsedTimer startedAtSec={step.startedAt} /> : dur && <span className="s12 mono t3 num">{dur}</span>}
       </button>
       {step.error && (
         isVerboseError(step.error) ? (
-          <div style={{ marginLeft: 30 }}>
+          <div className="chat-step-indent">
             <ErrorCard compact raw={step.error} defaultHeadline={`${step.tool} failed`} isModelFailure={false} />
           </div>
         ) : (
-          <p className="s12 mono step-err" style={{ marginLeft: 30 }}>{step.error}</p>
+          <p className="s12 mono step-err chat-step-indent">{step.error}</p>
         )
       )}
       {sessionId && step.screenshotRef && (
@@ -250,12 +249,12 @@ const StepGroup = memo(function StepGroup({
     <>
       <div className="row step-summary-row rise">
         <button type="button" className="tl sp" onClick={() => setExpanded((e) => !e)} aria-expanded={expanded}>
-          <span className="ic" style={anyFailed ? { color: "var(--bad)" } : undefined}>
+          <span className={`ic${anyFailed ? " chat-bad" : ""}`}>
             <Icon path={anyFailed ? ICONS_EXTRA.x : ICONS_EXTRA.check} size={16} />
           </span>
           <span className="el sp">Ran {finished.length} tools</span>
           {totalDur && <span className="s12 mono t3 num">{totalDur}</span>}
-          <span className="t3" style={{ display: "grid", transition: "transform .2s", transform: `rotate(${expanded ? 180 : 0}deg)` }}>
+          <span className={`t3 chat-chev${expanded ? " open" : ""}`}>
             <Icon path={PATHS.down} size={15} />
           </span>
         </button>

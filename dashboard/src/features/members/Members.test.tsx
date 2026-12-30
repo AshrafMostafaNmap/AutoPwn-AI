@@ -103,7 +103,7 @@ describe("Members", () => {
       });
       expect(putSpy).toHaveBeenCalledWith("/api/labs/{lab_id}/members/{user_id}/slice", {
         params: { path: { lab_id: "lab1", user_id: "u1" } },
-        body: { slice: ["10.0.0.8", "10.0.0.9"] },
+        body: { slice: ["10.0.0.8", "10.0.0.9"], expected_slice: ["10.0.0.5"] },
       });
     });
     expect(await screen.findByText(/Saved/i)).toBeTruthy();
@@ -166,5 +166,81 @@ describe("Members", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add member" }));
     const userInput = await screen.findByLabelText("Username");
     await waitFor(() => expect(userInput.getAttribute("list")).toBeTruthy());
+  });
+
+  it("previews bulk slice CSV, blocks Apply on row errors, and applies atomically once clean", async () => {
+    setup();
+    const postSpy = vi.spyOn(client, "POST").mockImplementation((async (path: string, opts?: { body?: { csv?: string } }) => {
+      if (path === "/api/labs/{lab_id}/members/slices/preview") {
+        const csv = opts?.body?.csv ?? "";
+        if (csv.includes("10.9.9.9")) {
+          return {
+            data: {
+              valid: false,
+              snapshot_hash: "a".repeat(64),
+              summary: { total: 1, valid: 0, changed: 0, unchanged: 0, cleared: 0, errors: 1 },
+              rows: [{
+                row_number: 2,
+                username: "ana",
+                user_id: "u1",
+                current_slice: ["10.0.0.5"],
+                next_slice: [],
+                action: "error",
+                errors: ["10.9.9.9 is not in the lab's scope"],
+                warning: "",
+              }],
+            },
+          };
+        }
+        return {
+          data: {
+            valid: true,
+            snapshot_hash: "b".repeat(64),
+            summary: { total: 1, valid: 1, changed: 1, unchanged: 0, cleared: 1, errors: 0 },
+            rows: [{
+              row_number: 2,
+              username: "ana",
+              user_id: "u1",
+              current_slice: ["10.0.0.5"],
+              next_slice: [],
+              action: "clear",
+              errors: [],
+              warning: "",
+            }],
+          },
+        };
+      }
+      if (path === "/api/labs/{lab_id}/members/slices/apply") {
+        return { data: { updated: 0, cleared: 1, unchanged: 0, snapshot_hash: "c".repeat(64) } };
+      }
+      return { data: undefined };
+    }) as never);
+
+    render(<Members />);
+    fireEvent.click(await screen.findByRole("button", { name: "Bulk slices CSV" }));
+
+    const ta = screen.getByLabelText("Student slices CSV");
+    fireEvent.change(ta, { target: { value: "username,slice\nana,10.9.9.9\n" } });
+    fireEvent.click(screen.getByRole("button", { name: "Preview changes" }));
+
+    expect(await screen.findByText(/10\.9\.9\.9 is not in the lab's scope/i)).toBeTruthy();
+    const applyBtn = screen.getByRole("button", { name: /Apply batch/i }) as HTMLButtonElement;
+    expect(applyBtn.disabled).toBe(true);
+
+    fireEvent.change(ta, { target: { value: "username,slice\nana,NONE\n" } });
+    fireEvent.click(screen.getByRole("button", { name: "Preview changes" }));
+
+    const validApply = await screen.findByRole("button", { name: /Apply batch \(1\)/i }) as HTMLButtonElement;
+    expect(validApply.disabled).toBe(false);
+    fireEvent.click(validApply);
+
+    await waitFor(() => expect(postSpy).toHaveBeenCalledWith(
+      "/api/labs/{lab_id}/members/slices/apply",
+      {
+        params: { path: { lab_id: "lab1" } },
+        body: { csv: "username,slice\nana,NONE\n", snapshot_hash: "b".repeat(64) },
+      },
+    ));
+    expect(await screen.findByText(/1 cleared to read-only/i)).toBeTruthy();
   });
 });
