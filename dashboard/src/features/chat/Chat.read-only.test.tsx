@@ -479,4 +479,23 @@ describe("Chat Q4 read-only historical mode, orphan rollback, and Inspector Cont
     expect(screen.getByRole("status").textContent).toMatch(/no target slice is assigned/i);
     expect(screen.queryByLabelText("Message the agent")).toBeNull();
   });
+
+  it("does not mount Composer or fetch /api/llm/available while student permissions are still loading", () => {
+    mockProviders("student");
+    vi.spyOn(eventsMod, "useLabEvents").mockReturnValue(false);
+    vi.spyOn(permsMod, "useMyPermissions").mockReturnValue(null);
+    const getSpy = vi.spyOn(client, "GET").mockResolvedValue({ data: [] } as never);
+
+    render(
+      <MemoryRouter initialEntries={["/chat"]}>
+        <Routes>
+          <Route path="/chat" element={<Chat />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(screen.queryByLabelText("Message the agent")).toBeNull();
+    expect(screen.getByText(/Checking lab permissions/i)).toBeTruthy();
+    expect(getSpy).not.toHaveBeenCalledWith("/api/llm/available", expect.anything());
+  });
 });

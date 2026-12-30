@@ -61,9 +61,11 @@ function NewChat() {
 
   const perms = useMyPermissions(me?.id, current?.id ?? null);
   const labRole = me ? (perms?.effective_role ?? effectiveRole(me.role, current?.role)) : null;
+  const permsLoading = !!me && !!current && me.role !== "admin" && perms === null;
   const chatDeniedByPerms = !!perms && perms.effective["agent.chat"] === "none";
   const chatDeniedSource = perms?.sources?.["agent.chat"];
-  const canChat = !!labRole && roleCanChat(labRole) && !chatDeniedByPerms;
+  const canChat = !!labRole && roleCanChat(labRole) && !chatDeniedByPerms && !permsLoading;
+  const canChooseModels = !perms || perms.effective["models.choose"] !== "none";
 
   const start = async (
     text: string,
@@ -145,7 +147,9 @@ function NewChat() {
             <ErrorCard raw={error} defaultHeadline="Could not start session" isModelFailure={false} onDismiss={() => setError("")} />
           </div>
         )}
-        {current && !canChat ? (
+        {permsLoading ? (
+          <p className="s13 t3 chat-center" aria-busy="true">Checking lab permissions…</p>
+        ) : current && !canChat ? (
           <p className="s13 t3 chat-center">
             {chatDeniedSource === "empty_slice"
               ? <>No target slice is assigned in <strong>{current.name}</strong> yet. You have read-only access to your history until a supervisor assigns targets.</>
@@ -160,6 +164,7 @@ function NewChat() {
             store={store}
             canChat={canChat && !!current}
             canConfigureModels={me?.role === "admin"}
+            canChooseModels={canChooseModels}
             menuPlacement="down"
             busy={busy}
             showMode={false}
@@ -224,7 +229,10 @@ function Session({ sessionId }: { sessionId: string }) {
   const sessionLab = labs.find((l) => l.id === labId) ?? (labId ? null : current);
   const scopeName = sessionLab?.name ?? "";
   const labRole = me ? (perms?.effective_role ?? effectiveRole(me.role, sessionLab?.role)) : null;
-  const canWrite = !!labRole && roleCanChat(labRole) && !readOnly;
+  const permsLoading = !!me && !!activeLabId && me.role !== "admin" && perms === null;
+  const chatDeniedByPerms = !!perms && perms.effective["agent.chat"] === "none";
+  const canWrite = !!labRole && roleCanChat(labRole) && !readOnly && !chatDeniedByPerms && !permsLoading;
+  const canChooseModels = !perms || perms.effective["models.choose"] !== "none";
 
   const [insp, setInsp] = useState(false);
   const [inspTab, setInspTab] = useState<InspectorTab>("plan");
@@ -646,6 +654,7 @@ function Session({ sessionId }: { sessionId: string }) {
                 store={store}
                 canChat={canWrite}
                 canConfigureModels={me?.role === "admin"}
+                canChooseModels={canChooseModels}
                 labId={activeLabId}
                 sessionId={sessionId}
                 modelId={modelId}

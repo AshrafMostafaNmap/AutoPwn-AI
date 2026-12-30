@@ -143,6 +143,7 @@ export function Composer({
   store,
   canChat,
   canConfigureModels = false,
+  canChooseModels = true,
   menuPlacement = "up",
   busy = false,
   showMode = true,
@@ -158,6 +159,7 @@ export function Composer({
   store: Store;
   canChat: boolean;
   canConfigureModels?: boolean;
+  canChooseModels?: boolean;
   menuPlacement?: "up" | "down";
   busy?: boolean;
   showMode?: boolean;
@@ -241,8 +243,11 @@ export function Composer({
   useEffect(() => {
     if (!canChat || !labId) return;
     let alive = true;
+    const modelsPromise = canChooseModels
+      ? cachedFetch(`llm:avail:${labId}`, () => client.GET("/api/llm/available", { params: { query: { lab_id: labId } } }).then((r) => r.data)).catch(() => undefined)
+      : Promise.resolve(undefined);
     void Promise.all([
-      cachedFetch(`llm:avail:${labId}`, () => client.GET("/api/llm/available", { params: { query: { lab_id: labId } } }).then((r) => r.data)).catch(() => undefined),
+      modelsPromise,
       cachedFetch(`lab:${labId}`, () => client.GET("/api/labs/{lab_id}", { params: { path: { lab_id: labId } } }).then((r) => r.data)).catch(() => undefined),
     ]).then(([modelsData, labData]) => {
       if (!alive) return;
@@ -250,7 +255,7 @@ export function Composer({
       if (labData) setTargets(buildTargetMentions(labData.hosts ?? {}, labData.scope?.in_scope ?? []));
     });
     return () => { alive = false; };
-  }, [canChat, labId]);
+  }, [canChat, canChooseModels, labId]);
 
   useEffect(() => {
     const el = ta.current;
