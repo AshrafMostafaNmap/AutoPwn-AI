@@ -130,6 +130,67 @@ class Scope:
             pieces = [p for piece in pieces for p in _without(piece, excluded)]
         return [str(p) for p in sorted(ipaddress.collapse_addresses(pieces))]
 
+    def effective_slice(self) -> list[str]:
+        """Effective target ranges remaining after lab scope intersection and exclusion subtraction.
+
+        Fails closed (returns `[]`) if `out_of_scope` contains invalid entries. For students
+        (`slice is not None`), computes `(slice ∩ in_scope) \\ out_of_scope`.
+        """
+        if entry_problems(self.out_of_scope):
+            return []
+        in_nets = [n for n in map(network, self.in_scope) if n is not None]
+        if not in_nets:
+            return []
+        if self.slice is None:
+            candidates = in_nets
+        else:
+            slice_nets = [n for n in map(network, self.slice) if n is not None]
+            if not slice_nets:
+                return []
+            candidates = _intersect_nets(slice_nets, in_nets)
+        out_nets = [n for n in map(network, self.out_of_scope) if n is not None]
+        remaining = _subtract_nets(candidates, out_nets)
+        return [_format_net(n) for n in _collapse_mixed(remaining)]
+
+    def has_effective_targets(self) -> bool:
+        """True when at least one address remains in the effective scope."""
+        return bool(self.effective_slice())
+
+
+def _format_net(net: Network) -> str:
+    return str(net) if net.num_addresses > 1 else str(net.network_address)
+
+
+def _collapse_mixed(nets: Iterable[Network]) -> list[Network]:
+    v4 = list(ipaddress.collapse_addresses(n for n in nets if isinstance(n, ipaddress.IPv4Network)))
+    v6 = list(ipaddress.collapse_addresses(n for n in nets if isinstance(n, ipaddress.IPv6Network)))
+    return [*v4, *v6]
+
+
+def _intersect_nets(left: list[Network], right: list[Network]) -> list[Network]:
+    out: list[Network] = []
+    for a in left:
+        for b in right:
+            if a.version != b.version or not a.overlaps(b):
+                continue
+            out.append(a if a.subnet_of(b) else b)
+    return _collapse_mixed(out)
+
+
+def _subtract_nets(nets: list[Network], excluded: list[Network]) -> list[Network]:
+    pieces = list(nets)
+    for ex in excluded:
+        next_pieces: list[Network] = []
+        for piece in pieces:
+            if piece.version != ex.version:
+                next_pieces.append(piece)
+            else:
+                next_pieces.extend(_without(piece, ex))
+        pieces = next_pieces
+        if not pieces:
+            break
+    return pieces
+
 
 def _without(net: Network, excluded: Network) -> list[Network]:
     if not net.overlaps(excluded):

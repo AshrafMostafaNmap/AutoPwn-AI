@@ -46,17 +46,26 @@ def test_only_a_student_may_request(world):
             labs.request_to_join(world.core, world.actor(who), "web")
 
 
-def test_an_admin_approve_creates_a_working_student_membership(world):
+def test_an_admin_approve_creates_an_isolated_student_membership_by_default(world):
     labs.request_to_join(world.core, world.actor("zed"), "web")
     view = labs.approve_request(world.core, world.actor("root"), "web", "zed")
     assert view.status == "approved"
     member = world.rows(select(LabAccess).where(LabAccess.lab_id == "web", LabAccess.user_id == "zed"))
     assert len(member) == 1
     row = member[0]
-    assert row.access == "student" and row.slice == ["10.0.0.0/24"]      # the lab's in_scope
+    assert row.access == "student" and row.slice == []                   # isolated by default until assigned
     assert row.permissions["ai"] is True and row.permissions["validation"] == "approval"
     actions = {e.action for e in world.rows(select(AuditEvent))}
     assert {"request.approved", "member.added"} <= actions
+
+
+def test_an_admin_approve_honors_lab_scope_policy(world):
+    labs.update(world.core, world.actor("root"), "web", {"roe": {"student_slice_policy": "lab_scope"}})
+    labs.request_to_join(world.core, world.actor("zed"), "web")
+    view = labs.approve_request(world.core, world.actor("root"), "web", "zed")
+    assert view.status == "approved"
+    (row,) = world.rows(select(LabAccess).where(LabAccess.lab_id == "web", LabAccess.user_id == "zed"))
+    assert row.slice == ["10.0.0.0/24"]
 
 
 def test_a_reject_grants_no_membership(world):

@@ -32,16 +32,28 @@ def test_only_a_student_may_request(client):
         assert client(who).post("/api/catalog/web/request", json={}).status_code == 403
 
 
-def test_an_admin_approves_and_the_student_can_then_work(client):
+def test_an_admin_approves_isolated_student_read_only_until_slice_assigned(client):
     client("zed").post("/api/catalog/web/request", json={})
     root = client("root")
     assert ("web", "zed") in {(r["lab_id"], r["user"]) for r in root.get("/api/requests").json()}
     assert root.post("/api/requests/web/zed/approve").json()["status"] == "approved"
     zed = client("zed")
     assert "web" in {lab["id"] for lab in zed.get("/api/labs").json()}  # now a member
-    assert zed.get("/api/labs/web").status_code == 200
-    # The outcome that matters: the approved student can actually open an agent session here.
+    detail = zed.get("/api/labs/web")
+    assert detail.status_code == 200 and detail.json()["slice"] == []
+
+    # Even with an account-wide allow override on agent.chat, empty slice keeps the student read-only.
+    assert root.put("/api/users/zed/permissions/agent.chat", json={"effect": "allow"}).status_code == 200
+    denied = zed.post("/api/agent/sessions", json={"lab_id": "web"})
+    assert denied.status_code == 403 and denied.json()["code"] == "no_slice_assigned"
+
+    # Once a slice is assigned, the student can open a session — unless explicitly denied by override.
+    assert root.put("/api/labs/web/members/zed/slice", json={"slice": ["10.0.0.5"]}).status_code == 200
     assert zed.post("/api/agent/sessions", json={"lab_id": "web"}).status_code == 201
+
+    assert root.put("/api/users/zed/permissions/agent.chat", json={"effect": "deny"}).status_code == 200
+    still_denied = zed.post("/api/agent/sessions", json={"lab_id": "web"})
+    assert still_denied.status_code == 403 and still_denied.json()["code"] == "forbidden"
 
 
 def test_an_admin_rejects_and_nothing_is_granted(client):

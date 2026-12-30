@@ -78,7 +78,9 @@ WEEKDAYS = {"days": [0, 1, 2, 3, 4], "start": "09:00", "end": "17:00", "tz": "UT
     (Lab, "web", {"roe": {"allowed": ["discovery", "port_scan"]}}, "not_allowed"),
     (Lab, "web", {"window": WEEKDAYS}, "window_closed"),
     (LabAccess, ("web", "ana"), {"permissions": {"vuln_scan": False}}, "not_permitted"),
-    (LabAccess, ("web", "ana"), {"slice": []}, "out_of_scope"), (User, "ana", {"active": False}, "inactive")])
+    (LabAccess, ("web", "ana"), {"slice": []}, "no_slice_assigned"),
+    (LabAccess, ("web", "ana"), {"slice": ["10.0.0.6"]}, "out_of_scope"),
+    (User, "ana", {"active": False}, "inactive")])
 def test_the_chain_stops_at_the_first_refusal(world, table, key, change, code):
     """S15 and 01 section 4. It is Saturday."""
     world.change(table, key, **change)

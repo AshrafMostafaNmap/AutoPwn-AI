@@ -10,6 +10,7 @@ from .common import Band, Criticality, In, Out, Rate, Role, Text
 
 Exposure = Literal["isolated", "internal", "internet"]
 AutonomyMode = Literal["supervised", "cyber_range_auto"]
+StudentSlicePolicy = Literal["isolated", "lab_scope"]
 Hosts = Annotated[dict[str, str], Field(max_length=1000, description="name: address")]
 RequestFilterStatus = Literal["pending", "approved", "rejected", ""]
 
@@ -26,6 +27,7 @@ class Engagement(In):
     notes: Annotated[str, Field(max_length=4000)] = ""
     autonomy_mode: AutonomyMode = "supervised"
     auto_approve_intrusive: bool = False
+    student_slice_policy: StudentSlicePolicy = "isolated"
 
 
 NO_SCOPE = ScopeRules(in_scope=[], out_of_scope=[])
@@ -57,6 +59,7 @@ class EngagementOut(Out):
     notes: str = ""
     autonomy_mode: AutonomyMode = "supervised"
     auto_approve_intrusive: bool = False
+    student_slice_policy: StudentSlicePolicy = "isolated"
 
 
 class WindowOut(Out):
@@ -176,6 +179,50 @@ class AddedMember(Member):
 
 class SliceChange(In):
     slice: Annotated[list[Text], Field(max_length=256)]
+    expected_slice: Annotated[list[Text] | None, Field(max_length=256)] = None
+
+
+class SliceBatchPreviewIn(In):
+    csv: Annotated[str, Field(min_length=1, max_length=1_000_000)]
+
+
+class SliceBatchApplyIn(In):
+    csv: Annotated[str, Field(min_length=1, max_length=1_000_000)]
+    snapshot_hash: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
+class SliceBatchRowOut(Out):
+    row_number: int
+    username: str
+    user_id: str | None
+    current_slice: list[str]
+    next_slice: list[str]
+    action: Literal["update", "clear", "unchanged", "error"]
+    errors: list[str]
+    warning: str = ""
+
+
+class SliceBatchSummaryOut(Out):
+    total: int
+    valid: int
+    changed: int
+    unchanged: int
+    cleared: int
+    errors: int
+
+
+class SliceBatchPreviewOut(Out):
+    valid: bool
+    snapshot_hash: str
+    rows: list[SliceBatchRowOut]
+    summary: SliceBatchSummaryOut
+
+
+class SliceBatchApplyOut(Out):
+    updated: int
+    cleared: int
+    unchanged: int
+    snapshot_hash: str
 
 
 class CatalogLab(Out):

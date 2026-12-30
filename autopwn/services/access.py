@@ -50,6 +50,7 @@ MATRIX: dict[str, tuple[str, str, str, str]] = {
 }
 VALIDATION = ("off", "approval", "allowed")
 AUTONOMY_MODES = ("supervised", "cyber_range_auto")
+STUDENT_SLICE_POLICIES = ("isolated", "lab_scope")
 
 
 @dataclass(frozen=True)
@@ -120,6 +121,11 @@ class Access:
             return False
         return bool(self.lab.roe.get("auto_approve_intrusive", False))
 
+    @property
+    def student_slice_policy(self) -> str:
+        raw = str((self.lab.roe or {}).get("student_slice_policy") or "isolated") if isinstance(self.lab.roe, dict) else "isolated"
+        return raw if raw in STUDENT_SLICE_POLICIES else "isolated"
+
     def techniques(self) -> list[str]:
         return [t for t in TECHNIQUES if self.roe.allows(t) and (self.permissions is None or self.permissions.allows(t))]
 
@@ -167,6 +173,11 @@ def authorize(s: Session, actor: Actor, action: str, lab_id: str) -> Access:
         src = eff.sources.get(action)
         if src == "inactive":
             raise Forbidden("the account is not active", "inactive")
+        if src == "empty_slice":
+            raise Forbidden(
+                "no target slice is assigned in this lab; access is read-only until a supervisor assigns targets",
+                "no_slice_assigned",
+            )
         if src == "lab_permissions":
             raise Forbidden(f"your permissions in this lab do not allow this ({action})", "not_permitted")
         raise Forbidden(f"your role does not allow this ({action})")
@@ -184,7 +195,7 @@ def historical_session(
     """Load an owner-only agent session, allowing removed members read-only historical access (Q4).
 
     Returns `(session, read_only, read_only_reason)` where `read_only_reason` is one of:
-    `""`, `"removed_from_lab"`, `"ai_disabled"`, `"permission_denied"`.
+    `""`, `"removed_from_lab"`, `"no_slice_assigned"`, `"ai_disabled"`, `"permission_denied"`.
     """
     from sqlalchemy import select
 
@@ -204,7 +215,10 @@ def historical_session(
     except NotFound:
         return row, True, "removed_from_lab"
     eff = permissions.effective_permissions(s, actor, access.lab)
-    if eff.sources.get("agent.chat") == "lab_permissions":
+    chat_src = eff.sources.get("agent.chat")
+    if chat_src == "empty_slice":
+        return row, True, "no_slice_assigned"
+    if chat_src == "lab_permissions":
         return row, True, "ai_disabled"
     if not eff.allows("agent.chat"):
         return row, True, "permission_denied"

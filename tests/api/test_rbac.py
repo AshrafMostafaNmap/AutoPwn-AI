@@ -55,6 +55,8 @@ MATRIX = [
     ("POST", "/labs/web/members/import", {"csv": "n2"}, 200, 200, NO, NO, GONE, GONE),
     ("PUT", "/labs/web/members/ben/permissions", {"ai": False}, 200, 200, NO, NO, GONE, GONE),
     ("PUT", "/labs/web/members/ben/slice", {"slice": ["10.0.0.5"]}, 200, 200, NO, NO, GONE, GONE),
+    ("POST", "/labs/web/members/slices/preview", {"csv": "username,slice\nben,10.0.0.5\n"}, 200, 200, NO, NO, GONE, GONE),
+    ("POST", "/labs/web/members/slices/apply", {"csv": "username,slice\nben,10.0.0.5\n", "snapshot_hash": "0" * 64}, 409, 409, NO, NO, GONE, GONE),
     ("DELETE", "/labs/web/members/ben", None, 204, 204, NO, NO, GONE, GONE),
     ("GET", "/labs/web/assets", None, 200, 200, 200, 200, GONE, GONE),
     ("PATCH", "/assets/{asset}", {"criticality": "high"}, 204, 204, NO, NO, GONE, GONE),
@@ -184,7 +186,7 @@ def _shape(path: str) -> str:
     """/labs/web/members/ben and /labs/{lab_id}/members/{user_id} are the same route."""
     known = {"me", "users", "labs", "assets", "scans", "schedules", "findings", "approvals", "reports", "alerts", "audit", "stats", "auth",
              "health", "login", "refresh", "logout", "password", "sessions", "tokens", "import", "reset-password", "active", "role",
-             "authorization", "hosts", "unlock", "overview", "members", "permissions", "slice", "cancel", "evidence", "status",
+             "authorization", "hosts", "unlock", "overview", "members", "permissions", "slice", "slices", "preview", "apply", "cancel", "evidence", "status",
              "remediation", "defensive", "retest", "signoff", "decide", "download", "ack", "verify", "export",
              "iocs", "exports", "attack-layer", "sarif", "requests", "request", "reject", "mine", "budget", "usage", "archive",
              "agent", "tools", "messages", "resume", "compact", "plan", "approve", "reopen", "tasks", "skip",
