@@ -1,6 +1,6 @@
 # 00 · Overview & Core Principles
 
-> **Status:** Implemented & released (`v3.0.0`). Architectural decisions `G1`–`G98` are logged in [DECISIONS.md](DECISIONS.md). Open follow-up items live in [TODO.md](../../TODO.md).
+> **Status:** Implemented & released (`v3.0.0`). Architectural decisions `G1`–`G98` are logged in [DECISIONS.md](DECISIONS.md).
 >
 > Architecture suite: **00 Overview** (this file) · [01 System & Layers](01-system.md) · [02 Data Model](02-data.md) · [03 API, Roles & Screens](03-api-and-roles.md) · [04 Agent, Proxy, Browser & MCP](04-agent.md).
 > High-level summary: [docs/ARCHITECTURE.md](../ARCHITECTURE.md) · Deployment guide: [docs/DEPLOYMENT.md](../DEPLOYMENT.md).

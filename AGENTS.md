@@ -29,7 +29,7 @@ Mirrors `CLAUDE.md` invariants for every AI coding session. Read `docs/ARCHITECT
    - `admin` has full superuser access including chat/agent (`G93`, supersedes `G88`), governed by `user_permission_overrides` and `tools.*` capabilities in `access.MATRIX` (`G97`). Removed lab members retain owner-only read-only access to their historical agent sessions/artifacts (`G95`).
    - `record_agent_finding` is `Klass.SESSION` / `queue="inline"` / `mentionable=True`, and `explore` is task-level only (`G96`). Active tool budget is two-tier `MAX_ACTIVE=18` + `activate_tools`; per-lab JSON supports `autonomy_mode: supervised|cyber_range_auto` and `auto_approve_intrusive` without weakening `Policy.check` (`G97`).
    - Keep and harden `cmd_backup` in `deploy/server/autopwn-server` (`G94`, supersedes `G28`).
-   - Optional `deploy/server/compose.proxy-egress.yaml` (`G98`) attaches `egress` **only** to `proxy` (never `browser`/`browser-worker`/`api`/`beat`), paired with unconditional IMDS/loopback/unspecified SSRF blocking in `ProxyGate` and 8 GB default container caps (`init: true` on `browser`, `HOME=/data` on `worker`). See `TODO.md` for pending follow-ups.
+   - Optional `deploy/server/compose.proxy-egress.yaml` (`G98`) attaches `egress` **only** to `proxy` (never `browser`/`browser-worker`/`api`/`beat`), paired with unconditional IMDS/loopback/unspecified SSRF blocking in `ProxyGate` and 8 GB default container caps (`init: true` on `browser`, `HOME=/data` on `worker`).
    - `viewer` is strictly read-only across all mutations.
    - Never read, echo, log, or commit credentials, `.env`, `*Server_Login*.txt`, or git-ignored local docs.
 5. **Language & Git Hygiene:**

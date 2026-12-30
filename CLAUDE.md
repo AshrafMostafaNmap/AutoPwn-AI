@@ -14,7 +14,7 @@ An automated, continuous penetration-testing platform (9-stage automated pipelin
 4. `docs/architecture/02-data.md`: 30-table PostgreSQL schema (`0001_initial` + `0002_lab_requests` immutable; forward `0003_*` for `user_permission_overrides`, `G93`), state machine, risk formula.
 5. `docs/architecture/03-api-and-roles.md`: roles, RBAC matrix, screens, REST/WS/SSE endpoints.
 6. `docs/architecture/04-agent.md`: agent (`pydantic-ai-slim` v2, `MAX_ACTIVE=18` + `activate_tools`), toolkit, modes, task plan contract, proxy, browser (Pro-CDP & `browser_intercept`), bidirectional multimodal vision (`agent_messages.attachments`), MCP (`mcp.server.Server`), LLM providers.
-7. `docs/architecture/DECISIONS.md`: architectural decision log (`G1`–`G98`). Also read `design/README.md` (approved screens, tokens, logos) and `TODO.md` before UI or operational work.
+7. `docs/architecture/DECISIONS.md`: architectural decision log (`G1`–`G98`). Also read `design/README.md` (approved screens, tokens, logos) before UI work.
 
 ## Non-Negotiable Rules
 
