@@ -206,7 +206,7 @@ export function ScreenshotLightbox({
           )}
           {!current.url && !current.origin && <span className="sp" />}
           {shots.length > 1 && (
-            <div className="row" style={{ gap: 4 }}>
+            <div className="row chat-gap-4">
               <button
                 type="button"
                 className="ib"

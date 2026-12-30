@@ -31,6 +31,8 @@ function readOnlyMessage(reason: string): string {
   switch (reason) {
     case "removed_from_lab":
       return "Read-only archive: you were removed from this lab. Your transcript and evidence remain viewable.";
+    case "no_slice_assigned":
+      return "Read-only session: no target slice is assigned in this lab yet. Wait for your supervisor or admin to assign targets.";
     case "ai_disabled":
       return "Read-only session: AI is currently disabled for your account in this lab.";
     case "permission_denied":
@@ -127,29 +129,31 @@ function NewChat() {
       : "No lab assigned yet. Ask an administrator to add you to a lab.";
 
   return (
-    <div className="scroll col" style={{ flex: 1, minHeight: 0, alignItems: "center", justifyContent: "center", padding: "24px 20px 64px" }}>
-      <div className="col hero-wrap" style={{ width: "100%", maxWidth: 696, gap: 20, alignItems: "center" }}>
+    <div className="scroll col chat-hero-scroll">
+      <div className="col hero-wrap chat-hero-wrap">
         <div className="hero-mark rise">
           <LogoMark height={48} />
         </div>
-        <div className="col rise" style={{ alignItems: "center", gap: 8 }}>
-          <h1 style={{ fontSize: 28, fontWeight: 600, letterSpacing: "-.025em", textAlign: "center", lineHeight: 1.2 }}>
+        <div className="col rise chat-hero-head">
+          <h1 className="chat-hero-title">
             What should we test today?
           </h1>
           {current && <span className="scope mono">{current.name}</span>}
         </div>
         {error && (
-          <div style={{ width: "100%" }}>
+          <div className="chat-w-full">
             <ErrorCard raw={error} defaultHeadline="Could not start session" isModelFailure={false} onDismiss={() => setError("")} />
           </div>
         )}
         {current && !canChat ? (
-          <p className="s13 t3" style={{ textAlign: "center" }}>
-            {chatDeniedSource === "lab_permissions"
-              ? <>AI is currently disabled for your account in <strong>{current.name}</strong>. Switch to a lab where you have agent access.</>
-              : chatDeniedByPerms
-                ? <>Agent chat is disabled for your account in <strong>{current.name}</strong>. Ask an administrator to review your permissions.</>
-                : <>You have read-only access in <strong>{current.name}</strong>. Switch to a lab where you can run sessions.</>}
+          <p className="s13 t3 chat-center">
+            {chatDeniedSource === "empty_slice"
+              ? <>No target slice is assigned in <strong>{current.name}</strong> yet. You have read-only access to your history until a supervisor assigns targets.</>
+              : chatDeniedSource === "lab_permissions"
+                ? <>AI is currently disabled for your account in <strong>{current.name}</strong>. Switch to a lab where you have agent access.</>
+                : chatDeniedByPerms
+                  ? <>Agent chat is disabled for your account in <strong>{current.name}</strong>. Ask an administrator to review your permissions.</>
+                  : <>You have read-only access in <strong>{current.name}</strong>. Switch to a lab where you can run sessions.</>}
           </p>
         ) : (
           <Composer
@@ -179,7 +183,7 @@ function NewChat() {
             </div>
           )
         ) : (
-          <p className="s13 t3" style={{ textAlign: "center" }}>{emptyLabMsg}</p>
+          <p className="s13 t3 chat-center">{emptyLabMsg}</p>
         )}
       </div>
     </div>
@@ -526,13 +530,12 @@ function Session({ sessionId }: { sessionId: string }) {
   const headerAlert = status === "paused" ? "Paused" : status === "error" ? "Stopped on an error" : "";
 
   return (
-    <div className="col" style={{ flex: 1, minHeight: 0 }}>
+    <div className="col chat-pane">
       <header className="top ln">
         {editingTitle && canWrite ? (
           <input
             ref={titleInputRef}
-            className="in s13"
-            style={{ minHeight: 30, maxWidth: 340 }}
+            className="in s13 chat-title-input"
             aria-label="Edit chat title"
             value={titleDraft}
             maxLength={80}
@@ -544,13 +547,12 @@ function Session({ sessionId }: { sessionId: string }) {
             }}
           />
         ) : (
-          <div className="row" style={{ gap: 6, minWidth: 0 }}>
-            <h1 className="b el" style={{ fontSize: 14.5 }}>{title}</h1>
+          <div className="row chat-title-row">
+            <h1 className="b el chat-title-h1">{title}</h1>
             {canWrite && (
               <button
                 type="button"
-                className="ib"
-                style={{ width: 26, height: 26 }}
+                className="ib chat-ib-sm"
                 aria-label="Rename chat"
                 title="Rename chat"
                 onClick={() => { renameDoneRef.current = false; setTitleDraft(title); setEditingTitle(true); }}
@@ -563,9 +565,9 @@ function Session({ sessionId }: { sessionId: string }) {
         {scopeName && <span className="scope mono hm">{scopeName}</span>}
         <span className="sp" />
         {headerAlert && (
-          <span className="row" style={{ gap: 6, fontSize: 13 }}>
+          <span className="row chat-alert-row">
             <Dot state={status === "paused" ? "wait" : ""} />
-            <span style={{ color: status === "error" ? "var(--bad)" : "var(--tx3)" }}>{headerAlert}</span>
+            <span className={status === "error" ? "chat-alert-err" : "chat-alert-muted"}>{headerAlert}</span>
           </span>
         )}
         {canWrite && (
@@ -607,9 +609,9 @@ function Session({ sessionId }: { sessionId: string }) {
         </div>
       )}
       <NowBar store={store} onOpen={openPlanPanel} />
-      <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
-        <div className="col" style={{ flex: 1, minWidth: 0 }}>
-          <div ref={scrollRef} onScroll={onScroll} className="scroll" style={{ flex: 1, minHeight: 0 }}>
+      <div className="chat-split">
+        <div className="col chat-main">
+          <div ref={scrollRef} onScroll={onScroll} className="scroll chat-pane">
             <div className="conv">
               <Timeline
                 store={store}
@@ -636,7 +638,7 @@ function Session({ sessionId }: { sessionId: string }) {
                 <Icon path={PATHS.down} size={14} /><span>Latest</span>
               </button>
             )}
-            <div className="col" style={{ maxWidth: 696, margin: "0 auto", gap: 8 }}>
+            <div className="col chat-dock-inner">
               {error && (
                 <ErrorCard raw={error} defaultHeadline="Request failed" isModelFailure={false} onDismiss={() => setError("")} />
               )}

@@ -191,8 +191,7 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
         <span className="sp" />
         <button
           type="button"
-          className={`code-cp row s12${copied ? " ok" : ""}`}
-          style={{ gap: 4 }}
+          className={`code-cp row s12 chat-gap-4${copied ? " ok" : ""}`}
           onClick={copy}
           aria-label={copied ? "Copied code" : "Copy code"}
         >

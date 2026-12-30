@@ -31,6 +31,7 @@ import {
   type Exposure,
   type HostEntry,
   type Rate,
+  type StudentSlicePolicy,
   type Technique,
   type WindowValue,
 } from "./lab-fields";
@@ -202,6 +203,7 @@ function NewLab({ onDone }: { onDone: () => void }) {
   const [notes, setNotes] = useState("");
   const [autonomyMode, setAutonomyMode] = useState<AutonomyMode>("supervised");
   const [autoApproveIntrusive, setAutoApproveIntrusive] = useState(false);
+  const [studentSlicePolicy, setStudentSlicePolicy] = useState<StudentSlicePolicy>("isolated");
   const [win, setWin] = useState<WindowValue>(null);
   const [authNow, setAuthNow] = useState(false);
   const [authBy, setAuthBy] = useState("");
@@ -257,6 +259,7 @@ function NewLab({ onDone }: { onDone: () => void }) {
           notes: notes.trim(),
           autonomy_mode: autonomyMode,
           auto_approve_intrusive: autoApproveIntrusive,
+          student_slice_policy: studentSlicePolicy,
         },
         window: win,
         hosts: map,
@@ -314,11 +317,13 @@ function NewLab({ onDone }: { onDone: () => void }) {
           notes={notes}
           autonomyMode={autonomyMode}
           autoApproveIntrusive={autoApproveIntrusive}
+          studentSlicePolicy={studentSlicePolicy}
           onAllowed={setAllowed}
           onRate={setRate}
           onNotes={setNotes}
           onAutonomyMode={setAutonomyMode}
           onAutoApproveIntrusive={setAutoApproveIntrusive}
+          onStudentSlicePolicy={setStudentSlicePolicy}
         />
 
         <TimeWindowEditor value={win} onChange={setWin} />

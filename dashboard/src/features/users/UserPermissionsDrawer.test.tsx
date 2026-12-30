@@ -161,6 +161,17 @@ describe("UserPermissionsDrawer", () => {
 
     const evalRow = screen.getByTestId("perm-row-tools.browser_eval");
     fireEvent.click(within(evalRow).getByRole("button", { name: "Allow" }));
+
+    // Account-wide warning dialog must appear before sending PUT; cancelling sends zero requests.
+    const dlg1 = screen.getByRole("dialog", { name: /Apply account-wide permission override/i });
+    expect(within(dlg1).getByText(/all labs/i)).toBeTruthy();
+    fireEvent.click(within(dlg1).getByRole("button", { name: "Cancel" }));
+    expect(putSpy).not.toHaveBeenCalled();
+
+    fireEvent.click(within(evalRow).getByRole("button", { name: "Allow" }));
+    const dlg2 = screen.getByRole("dialog", { name: /Apply account-wide permission override/i });
+    fireEvent.click(within(dlg2).getByRole("button", { name: "Apply account-wide allow" }));
+
     await waitFor(() => expect(putSpy).toHaveBeenCalledWith(
       "/api/users/{user_id}/permissions/{action}",
       {

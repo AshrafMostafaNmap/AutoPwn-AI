@@ -5,7 +5,7 @@ import { formatCapturedAt, formatSafeText, isRecord, type DevToolsEnvelope } fro
 function StorageTable({ title, rows }: { title: string; rows: Array<[string, string]> }) {
   if (rows.length === 0) return null;
   return (
-    <div className="col" style={{ gap: 4 }}>
+    <div className="col chat-gap-4">
       <span className="s12 t3">{title}</span>
       <div className="md-table-wrap">
         <table className="md-table">

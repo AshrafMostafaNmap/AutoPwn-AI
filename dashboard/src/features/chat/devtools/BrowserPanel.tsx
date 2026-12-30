@@ -37,9 +37,9 @@ function NetworkView({
       {flowRuns.length > 0 && (
         <section className="card col devtools-card">
           <span className="s12 t3">Linked HTTP flows</span>
-          <ol className="col" style={{ gap: 6 }}>
+          <ol className="col chat-gap-6">
             {flowRuns.map((r) => (
-              <li key={r.id} className="row" style={{ gap: 8 }}>
+              <li key={r.id} className="row chat-gap-8">
                 <span className="mono s12 b el sp">{r.tool}</span>
                 {r.duration_ms != null && <span className="mono s12 t3 num">{Math.round(r.duration_ms)} ms</span>}
                 {r.flow_id != null && onJumpToFlow && (
@@ -117,7 +117,7 @@ export default function BrowserPanel({
   const flowRunCount = runs.filter((r) => r.flow_id != null).length;
 
   return (
-    <div className="col" style={{ minHeight: 0 }}>
+    <div className="col chat-min-h0">
       <div className="devtools-tabs" role="tablist" aria-label="Browser DevTools tabs">
         {tabBtn("application", "Application", appEnvs.length)}
         {tabBtn("sources", "Sources", srcEnvs.length)}

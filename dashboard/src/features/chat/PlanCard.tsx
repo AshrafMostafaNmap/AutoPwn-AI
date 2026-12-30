@@ -47,31 +47,28 @@ export function PlanCard({ store, canApprove, onApprove, onChange, onRequestChan
 
   return (
     <div className="card rise">
-      <button type="button" className="row" style={{ width: "100%", padding: "13px 18px", fontSize: 14 }}
+      <button type="button" className="row plan-head-btn"
         onClick={() => setManual({ rev: planRev, approved: approvedRev, open: !open })} aria-expanded={open}>
         <span className="sb">Plan</span>
         {revTag && <span className="s12 mono t3">{revTag}</span>}
         <span className="t3">· {subtitle}</span>
         <span className="sp" />
-        <span className="t3" style={{ display: "grid", transition: "transform .2s", transform: `rotate(${open ? 180 : 0}deg)` }}>
+        <span className={`t3 chat-chev${open ? " open" : ""}`}>
           <Icon path={PATHS.down} />
         </span>
       </button>
       {open && (
-        <div className="col" style={{ padding: "0 18px 8px", gap: 6 }}>
-          {plan.goal && <p className="s13 t2" style={{ marginBottom: 4 }}>{plan.goal}</p>}
+        <div className="col plan-body">
+          {plan.goal && <p className="s13 t2 plan-goal">{plan.goal}</p>}
           <ol>
             {tasks.map((t, i) => (
-              <li key={t.id} style={{
-                display: "grid", gridTemplateColumns: "14px minmax(0,1fr) auto",
-                gap: 12, padding: "8px 0", fontSize: 14, lineHeight: 1.5,
-              }}>
+              <li key={t.id} className="plan-task-li">
                 <span className="t3 num">{i + 1}</span>
-                <span className="col" style={{ gap: 3, minWidth: 0 }}>
+                <span className="col chat-gap-3 min-0">
                   <span className="b">{t.title}</span>
                   {t.why && <span className="t3 s13">{t.why}</span>}
                   {(t.tools.length > 0 || t.targets.length > 0) && (
-                    <span className="row" style={{ gap: 6, flexWrap: "wrap", marginTop: 2 }}>
+                    <span className="row plan-task-meta">
                       {t.tools.map((tool) => <span key={tool} className="chip mono">{tool}</span>)}
                       {t.targets.map((target) => <span key={target} className="s12 mono t3">{target}</span>)}
                     </span>
@@ -84,7 +81,7 @@ export function PlanCard({ store, canApprove, onApprove, onChange, onRequestChan
         </div>
       )}
       {open && canApprove && editing && (
-        <form onSubmit={submitRevision} className="row" style={{ padding: "4px 18px 16px", gap: 6, flexWrap: "wrap" }}>
+        <form onSubmit={submitRevision} className="row plan-rev-form">
           <input
             ref={revInputRef}
             className="in sp"
@@ -98,13 +95,13 @@ export function PlanCard({ store, canApprove, onApprove, onChange, onRequestChan
         </form>
       )}
       {awaiting && canApprove && !editing && (
-        <div className="row" style={{ padding: "8px 18px 18px", gap: 6 }}>
+        <div className="row plan-actions">
           <Button variant="p" onClick={() => onApprove(planRev)} disabled={status === "running"}>Approve plan</Button>
           <Button variant="g" onClick={() => { if (onRequestChange) setEditing(true); else onChange(); }}>Change plan</Button>
         </div>
       )}
       {!awaiting && open && canApprove && !editing && onRequestChange && (
-        <div className="row" style={{ padding: "4px 18px 14px", gap: 6 }}>
+        <div className="row plan-actions-sm">
           <Button variant="g" onClick={() => setEditing(true)}>Revise plan</Button>
         </div>
       )}
@@ -116,8 +113,8 @@ export function QuestionCard({ store, onAnswer }: { store: Store; onAnswer: (tex
   const question = useSlice(store, (s) => s.question);
   if (!question) return null;
   return (
-    <div className="card rise col" style={{ padding: "15px 18px 12px", gap: 10 }}>
-      <span className="sb" style={{ fontSize: 14 }}>{question.question}</span>
+    <div className="card rise col question-card">
+      <span className="sb question-title">{question.question}</span>
       <div className="hl col">
         {question.options.map((opt) => (
           <button key={opt} type="button" className="opt" onClick={() => onAnswer(opt)}>
@@ -140,7 +137,7 @@ export function PlanDiffNote({ store }: { store: Store }) {
     diff.removed.length ? `removed ${diff.removed.join(", ")}` : "",
     diff.changed.length ? `changed ${diff.changed.join(", ")}` : "",
   ].filter(Boolean);
-  return <p className="s13 rise" style={{ color: "var(--ac)" }} role="status">Plan changed — {parts.join("; ")}.</p>;
+  return <p className="s13 rise chat-ac" role="status">Plan changed — {parts.join("; ")}.</p>;
 }
 
 export function PlanApprovalBanner({
@@ -162,7 +159,7 @@ export function PlanApprovalBanner({
   const count = tasksOf(plan).length;
   return (
     <div className="card plan-banner rise" role="region" aria-label="Plan awaiting approval">
-      <div className="row wrap gap-2" style={{ alignItems: "center" }}>
+      <div className="row wrap gap-2">
         <span className="sb s13">Plan Rev {planRev}</span>
         <span className="s13 t3 sp">
           {count} {count === 1 ? "task" : "tasks"} awaiting review

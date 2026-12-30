@@ -186,6 +186,16 @@ test.describe("Q5 User Permissions Drawer", () => {
     await expect(page.getByText("Tool Capabilities")).toBeVisible();
     const evalRow = page.getByTestId("perm-row-tools.browser_eval");
     await evalRow.getByRole("button", { name: "Allow" }).click();
+    const confirmDlg = page.getByRole("dialog", { name: /Apply account-wide permission override/i });
+    await expect(confirmDlg).toBeVisible();
+    await expect(confirmDlg).toContainText(/all labs/i);
+    await confirmDlg.getByRole("button", { name: "Cancel" }).click();
+    await expect(confirmDlg).toBeHidden();
+    expect(putCalls.length).toBe(0);
+
+    await evalRow.getByRole("button", { name: "Allow" }).click();
+    await expect(confirmDlg).toBeVisible();
+    await confirmDlg.getByRole("button", { name: "Apply account-wide allow" }).click();
     await expect.poll(() => putCalls.length).toBe(1);
     expect(putCalls[0]?.body).toEqual({ effect: "allow", reason: "" });
 

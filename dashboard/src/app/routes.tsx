@@ -71,7 +71,8 @@ function ChatRoute({ allowHistorical = false }: { allowHistorical?: boolean }) {
   const { current } = useLabs();
   const perms = useMyPermissions(me?.id, current?.id);
   const role = me ? (perms?.effective_role ?? effectiveRole(me.role, current?.role)) : null;
-  if (!allowHistorical && role && !canChatWithPermissions(role, perms)) {
+  const awaitingSlice = perms?.sources["agent.chat"] === "empty_slice";
+  if (!allowHistorical && !awaitingSlice && role && !canChatWithPermissions(role, perms)) {
     return <Navigate to={homePath(role, perms)} replace />;
   }
   return <Load><Chat /></Load>;

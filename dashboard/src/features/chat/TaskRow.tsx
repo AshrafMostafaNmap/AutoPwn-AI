@@ -21,7 +21,7 @@ function TaskMark({ status }: { status: string }) {
   if (status === "in_progress") return <span className="mk"><span className="bx run" /></span>;
   if (status === "awaiting_approval") return <span className="mk"><span className="bx wait" /></span>;
   if (status === "skipped") return <span className="mk"><span className="bx skip" /></span>;
-  if (status === "failed") return <span className="mk" style={{ color: "var(--c4)" }}><Icon path={ICONS_EXTRA.x} size={14} /></span>;
+  if (status === "failed") return <span className="mk chat-crit"><Icon path={ICONS_EXTRA.x} size={14} /></span>;
   return <span className="mk"><span className="bx" /></span>;
 }
 
@@ -37,14 +37,14 @@ export const TaskRow = memo(function TaskRow({ task, runs, sessionId, open, onTo
   const dim = task.status === "pending" || task.status === "skipped";
 
   return (
-    <li className={`tk${active ? " act" : ""}${dim ? " dim" : ""}`} style={{ padding: "1px 0" }}>
+    <li className={`tk tk-item${active ? " act" : ""}${dim ? " dim" : ""}`}>
       <button type="button" className="tkb" onClick={onToggle} aria-expanded={open}>
         <TaskMark status={task.status} />
         <span className="tt el sp">{task.title}</span>
         {task.status !== "pending" && <span className="td s12">{statusText}</span>}
       </button>
       {open && (
-        <div className="col" style={{ gap: 6, padding: "4px 10px 10px 38px" }}>
+        <div className="col tk-detail">
           <div className="kv">
             <span>Access</span><span>{task.klass}</span>
             {task.tools.length > 0 && (<><span>Tools</span><span className="mono">{task.tools.join(", ")}</span></>)}
@@ -55,15 +55,15 @@ export const TaskRow = memo(function TaskRow({ task, runs, sessionId, open, onTo
           {runs.length === 0 ? <p className="s12 t3">No tool runs yet.</p> : runs.map((r) => {
             const dur = formatDuration(r.duration_ms);
             return (
-              <div key={r.id} className="col" style={{ gap: 4 }}>
-                <div className="row" style={{ gap: 8, fontSize: 13 }}>
-                  <span className={`sq ${sq(r.status)}`.trim()} role="img" aria-label={r.status} style={{ margin: 0 }} />
+              <div key={r.id} className="col chat-gap-4">
+                <div className="row tk-run-row">
+                  <span className={`sq chat-sq-flush ${sq(r.status)}`.trim()} role="img" aria-label={r.status} />
                   <span className="sp mono el">{r.tool}</span>
                   {dur && <span className="s12 mono t3 num">{dur}</span>}
                   <span className="s12 t3">{r.status}</span>
                 </div>
                 {r.error && (
-                  <p className="s12 mono step-err" style={{ marginLeft: 18 }}>{r.error}</p>
+                  <p className="s12 mono step-err chat-task-indent">{r.error}</p>
                 )}
                 {sessionId && r.screenshot_ref && (
                   <ArtifactImage sessionId={sessionId} sha={r.screenshot_ref} label={r.tool} compact />

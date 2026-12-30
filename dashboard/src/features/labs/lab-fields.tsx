@@ -11,6 +11,7 @@ export type ExposureChoice = Exposure | "";
 export type Technique = components["schemas"]["Engagement"]["allowed"][number];
 export type Rate = components["schemas"]["Engagement"]["rate"];
 export type AutonomyMode = components["schemas"]["Engagement"]["autonomy_mode"];
+export type StudentSlicePolicy = NonNullable<components["schemas"]["Engagement"]["student_slice_policy"]>;
 export type WindowValue = components["schemas"]["Window"] | null;
 
 export const TECHNIQUES: readonly Technique[] = ["discovery", "port_scan", "vuln_scan", "web", "validation"];
@@ -197,6 +198,10 @@ export function autonomyLabel(mode: AutonomyMode | undefined): string {
   return mode === "cyber_range_auto" ? "Cyber-Range Autonomous" : "Supervised";
 }
 
+export function studentSlicePolicyLabel(policy: StudentSlicePolicy | undefined): string {
+  return policy === "lab_scope" ? "Full lab scope" : "Isolated (empty until assigned)";
+}
+
 export function duplicateHostnames(entries: HostEntry[]): string[] {
   const seen = new Set<string>();
   const dups = new Set<string>();
@@ -333,22 +338,26 @@ export function RoeEditor({
   notes,
   autonomyMode,
   autoApproveIntrusive,
+  studentSlicePolicy = "isolated",
   onAllowed,
   onRate,
   onNotes,
   onAutonomyMode,
   onAutoApproveIntrusive,
+  onStudentSlicePolicy,
 }: {
   allowed: Technique[];
   rate: Rate;
   notes: string;
   autonomyMode: AutonomyMode;
   autoApproveIntrusive: boolean;
+  studentSlicePolicy?: StudentSlicePolicy;
   onAllowed: (next: Technique[]) => void;
   onRate: (next: Rate) => void;
   onNotes: (next: string) => void;
   onAutonomyMode: (next: AutonomyMode) => void;
   onAutoApproveIntrusive: (next: boolean) => void;
+  onStudentSlicePolicy?: (next: StudentSlicePolicy) => void;
 }) {
   const toggle = (t: Technique): void => {
     onAllowed(allowed.includes(t) ? allowed.filter((x) => x !== t) : [...allowed, t]);
@@ -421,6 +430,41 @@ export function RoeEditor({
           </p>
         )}
       </div>
+
+      {onStudentSlicePolicy && (
+        <div className="autonomy-box">
+          <div className="row wrap row-between gap-2">
+            <span className="s13 b">Default slice for new students</span>
+            <div className="tabs" role="group" aria-label="Default student slice policy">
+              <button
+                type="button"
+                className={`tab${studentSlicePolicy === "isolated" ? " on" : ""}`}
+                aria-pressed={studentSlicePolicy === "isolated"}
+                onClick={() => onStudentSlicePolicy("isolated")}
+              >
+                Isolated (empty)
+              </button>
+              <button
+                type="button"
+                className={`tab${studentSlicePolicy === "lab_scope" ? " on" : ""}`}
+                aria-pressed={studentSlicePolicy === "lab_scope"}
+                onClick={() => onStudentSlicePolicy("lab_scope")}
+              >
+                Full lab scope
+              </button>
+            </div>
+          </div>
+          {studentSlicePolicy === "lab_scope" ? (
+            <p className="autonomy-warn" role="note">
+              New students added via CSV import, join approval, or manual addition without a slice will inherit the entire lab scope. Choose <strong>Isolated (empty)</strong> for per-student separation.
+            </p>
+          ) : (
+            <p className="s12 t3">
+              New students start with an empty slice (read-only) until a supervisor or admin assigns targets in Members.
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 }

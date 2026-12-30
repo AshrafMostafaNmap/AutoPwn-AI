@@ -24,6 +24,26 @@ export interface Api {
   onSignedOut: (fn: () => void) => () => void;
 }
 
+const SESSION_HINT_KEY = "autopwn.signed_in";
+
+function readSessionHint(): boolean {
+  try {
+    return typeof localStorage !== "undefined" && localStorage.getItem(SESSION_HINT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeSessionHint(present: boolean): void {
+  try {
+    if (typeof localStorage === "undefined") return;
+    if (present) localStorage.setItem(SESSION_HINT_KEY, "1");
+    else localStorage.removeItem(SESSION_HINT_KEY);
+  } catch {
+    // Ignore storage restriction errors in private browsing modes.
+  }
+}
+
 function isAuthPath(input: RequestInfo | URL): boolean {
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
   return url.includes("/api/auth/");
@@ -36,6 +56,7 @@ export function createApi(fetchImpl: typeof fetch = globalThis.fetch.bind(global
 
   function announceSignedOut(): void {
     access = null;
+    writeSessionHint(false);
     for (const fn of signedOut) fn();
   }
 
@@ -46,6 +67,7 @@ export function createApi(fetchImpl: typeof fetch = globalThis.fetch.bind(global
       return false;
     }
     access = ((await r.json()) as Session).access_token;
+    writeSessionHint(true);
     return true;
   }
 
@@ -91,10 +113,15 @@ export function createApi(fetchImpl: typeof fetch = globalThis.fetch.bind(global
     }
     const s = (await r.json()) as Session;
     access = s.access_token;
+    writeSessionHint(true);
     return s.user;
   }
 
   async function boot(): Promise<Me | null> {
+    // Avoid guaranteed-401 console noise on fresh unauthenticated visits to /login.
+    if (typeof location !== "undefined" && location.pathname === "/login" && !readSessionHint()) {
+      return null;
+    }
     if (!(await refresh())) return null;
     const { data } = await client.GET("/api/me");
     return data ?? null;

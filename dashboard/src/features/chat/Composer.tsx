@@ -606,7 +606,7 @@ export function Composer({
       onDragLeave={onDragLeave}
       onDrop={onDrop}
     >
-      <div className="comp" style={{ position: "relative" }} aria-busy={busy || uploadingAny || undefined}>
+      <div className="comp comp-rel" aria-busy={busy || uploadingAny || undefined}>
         {dragOver && (
           <div className="comp-drop-hint s12 sb" aria-hidden="true">
             Drop PNG, JPEG, or WEBP to attach
@@ -618,14 +618,14 @@ export function Composer({
         )}
         {showSkillPicker && (
           <div id="comp-skill-list" role="listbox" aria-label="Skills" className={`pop scroll comp-pop ${menuPlacement}`}>
-            <div className="lab" style={{ padding: "6px 10px 4px" }}>Skills (/)</div>
+            <div className="lab comp-pop-lab">Skills (/)</div>
             {skillMatches.length === 0 ? (
-              <div className="s13 t3" style={{ padding: "8px 10px" }}>No matching skills</div>
+              <div className="s13 t3 comp-pop-empty">No matching skills</div>
             ) : skillMatches.map((s, idx) => (
               <button id={`comp-skill-opt-${idx}`} key={`${s.scope}:${s.slug}`} type="button" role="option" aria-selected={idx === activeIdx}
                 onMouseDown={(e) => { e.preventDefault(); chooseSkill(s.slug); }}
-                className="mi col" style={{ alignItems: "stretch", gap: 2, background: idx === activeIdx ? "var(--sub)" : undefined }}>
-                <span className="row" style={{ gap: 8, width: "100%" }}>
+                className={`mi col comp-mi-col${idx === activeIdx ? " active" : ""}`}>
+                <span className="row comp-mi-line">
                   <span className="mono s12 b">/{s.slug}</span>
                   <span className="s13 el sp">{s.title}</span>
                   <span className="s12 t3 mono">{s.scope}</span>
@@ -637,14 +637,14 @@ export function Composer({
         )}
         {showMentionPicker && (
           <div id="comp-mention-list" role="listbox" aria-label="Tools and targets" className={`pop scroll comp-pop mention ${menuPlacement}`}>
-            <div className="lab" style={{ padding: "6px 10px 4px" }}>Tools &amp; Lab Targets (@)</div>
+            <div className="lab comp-pop-lab">Tools &amp; Lab Targets (@)</div>
             {mentionMatches.length === 0 ? (
-              <div className="s13 t3" style={{ padding: "8px 10px" }}>No matching tools or targets</div>
+              <div className="s13 t3 comp-pop-empty">No matching tools or targets</div>
             ) : mentionMatches.map((m, idx) => (
               <button id={`comp-mention-opt-${idx}`} key={m.key} type="button" role="option" aria-selected={idx === activeIdx}
                 onMouseDown={(e) => { e.preventDefault(); chooseMention(m.insert); }}
-                className="mi col" style={{ alignItems: "stretch", gap: 2, background: idx === activeIdx ? "var(--sub)" : undefined }}>
-                <span className="row" style={{ gap: 8, width: "100%" }}>
+                className={`mi col comp-mi-col${idx === activeIdx ? " active" : ""}`}>
+                <span className="row comp-mi-line">
                   <span className="mono s12 b">{m.primary}</span>
                   <span className="s12 t3 el sp">{m.meta}</span>
                   <span className="s12 t3 mono">{m.badge}</span>
@@ -656,10 +656,10 @@ export function Composer({
         )}
         {modelOpen && showModelPicker && (
           <div role="listbox" aria-label="Models" className={`pop scroll comp-model-pop ${menuPlacement}`}>
-            <div className="lab" style={{ padding: "6px 10px 4px" }}>Approved models</div>
+            <div className="lab comp-pop-lab">Approved models</div>
             <button type="button" role="option" aria-selected={!activeModel} className="mi"
               onClick={() => { onModelChange(""); setModelOpen(false); }}>
-              <span className="sp col" style={{ minWidth: 0 }}>
+              <span className="sp col min-0">
                 <span className="b el">Default model</span>
                 <span className="s12 t3 el">Lab admin default</span>
               </span>
@@ -672,7 +672,7 @@ export function Composer({
               return (
                 <button key={m.id} type="button" role="option" aria-selected={on} className="mi"
                   onClick={() => { onModelChange(m.id); setModelOpen(false); }}>
-                  <span className="sp col" style={{ minWidth: 0 }}>
+                  <span className="sp col min-0">
                     <span className="b el mono s12">{shortModelName(m.id)}</span>
                     {meta && <span className="s12 t3 el">{meta}</span>}
                   </span>
@@ -788,7 +788,7 @@ export function Composer({
           onKeyUp={(e) => setCaret(e.currentTarget.selectionStart ?? draft.length)}
           onKeyDown={onKey}
         />
-        <div className="row" style={{ gap: 2, marginLeft: -8 }}>
+        <div className="row comp-bar">
           {showMode && (
             <span className="cb" title="Mode is set by the plan" aria-label={`Mode: ${MODE_LABEL[mode] ?? mode}`}>
               <span className="m3" aria-hidden="true">
@@ -819,7 +819,7 @@ export function Composer({
             <button type="button" className={`cb${modelOpen ? " on" : ""}`} disabled={busy}
               aria-haspopup="listbox" aria-expanded={modelOpen} aria-label="Choose model"
               title={activeModel || "Default model"} onClick={() => { setManualSkillOpen(false); setModelOpen((o) => !o); }}>
-              <span className="el" style={{ maxWidth: 160 }}>{shortModelName(activeModel)}</span>
+              <span className="el comp-model-name">{shortModelName(activeModel)}</span>
               <Icon path={PATHS.down} size={14} />
             </button>
           )}

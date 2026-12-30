@@ -28,12 +28,14 @@ import {
   hostEntriesToMap,
   isValidDocSha256,
   mapToHostEntries,
+  studentSlicePolicyLabel,
   validateScopeEntries,
   windowValidationError,
   type AutonomyMode,
   type ExposureChoice,
   type HostEntry,
   type Rate,
+  type StudentSlicePolicy,
   type Technique,
   type WindowValue,
 } from "./lab-fields";
@@ -191,6 +193,7 @@ function ScopeLab({ labId, isAdmin, refresh }: { labId: string; isAdmin: boolean
             <dt>Rate</dt><dd>{d.roe.rate}</dd>
             <dt>Autonomy mode</dt><dd>{autonomyLabel(d.roe.autonomy_mode)}</dd>
             <dt>Auto-approve intrusive</dt><dd>{d.roe.auto_approve_intrusive ? "Enabled" : "Off"}</dd>
+            <dt>New student slice</dt><dd>{studentSlicePolicyLabel(d.roe.student_slice_policy)}</dd>
             <dt>Testing window</dt><dd className="mono">{formatWindow(d.window)}</dd>
             {d.roe.notes && (<><dt>Notes</dt><dd>{d.roe.notes}</dd></>)}
           </dl>
@@ -245,10 +248,16 @@ function ScopeLab({ labId, isAdmin, refresh }: { labId: string; isAdmin: boolean
         </section>
       )}
 
-      {d.slice && d.slice.length > 0 && (
+      {d.role === "student" && (
         <section className="stack-xs max-w-680">
           <h2 className="sb h2-sm">Your slice</h2>
-          <p className="mono s13">{d.slice.join(", ")}</p>
+          {d.slice && d.slice.length > 0 ? (
+            <p className="mono s13">{d.slice.join(", ")}</p>
+          ) : (
+            <p className="s13 t3" role="status">
+              No target slice assigned yet — access is read-only until a supervisor or admin assigns targets.
+            </p>
+          )}
         </section>
       )}
 
@@ -323,6 +332,7 @@ function ScopeForm({ detail, members, onSave, onCancel }: {
           notes: detail.roe.notes ?? "",
           autonomy_mode: detail.roe.autonomy_mode ?? "supervised",
           auto_approve_intrusive: detail.roe.auto_approve_intrusive ?? false,
+          student_slice_policy: detail.roe.student_slice_policy ?? "isolated",
         },
         exposure: exposure === "" ? null : exposure,
         window: detail.window,
@@ -381,6 +391,7 @@ function RoeForm({ detail, onSave, onCancel }: { detail: LabDetail; onSave: (d: 
   const [notes, setNotes] = useState(detail.roe.notes ?? "");
   const [autonomyMode, setAutonomyMode] = useState<AutonomyMode>(detail.roe.autonomy_mode ?? "supervised");
   const [autoApproveIntrusive, setAutoApproveIntrusive] = useState<boolean>(detail.roe.auto_approve_intrusive ?? false);
+  const [studentSlicePolicy, setStudentSlicePolicy] = useState<StudentSlicePolicy>(detail.roe.student_slice_policy ?? "isolated");
   const [win, setWin] = useState<WindowValue>(detail.window ? { ...detail.window, days: [...detail.window.days] } : null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -401,6 +412,7 @@ function RoeForm({ detail, onSave, onCancel }: { detail: LabDetail; onSave: (d: 
           notes: notes.trim(),
           autonomy_mode: autonomyMode,
           auto_approve_intrusive: autoApproveIntrusive,
+          student_slice_policy: studentSlicePolicy,
         },
         exposure: detail.exposure,
         window: win,
@@ -422,11 +434,13 @@ function RoeForm({ detail, onSave, onCancel }: { detail: LabDetail; onSave: (d: 
           notes={notes}
           autonomyMode={autonomyMode}
           autoApproveIntrusive={autoApproveIntrusive}
+          studentSlicePolicy={studentSlicePolicy}
           onAllowed={setAllowed}
           onRate={setRate}
           onNotes={setNotes}
           onAutonomyMode={setAutonomyMode}
           onAutoApproveIntrusive={setAutoApproveIntrusive}
+          onStudentSlicePolicy={setStudentSlicePolicy}
         />
         <TimeWindowEditor value={win} onChange={setWin} />
         {err && <p className="s13 status-error" role="alert">{err}</p>}

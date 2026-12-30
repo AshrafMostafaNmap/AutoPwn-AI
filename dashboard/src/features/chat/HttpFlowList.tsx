@@ -35,7 +35,7 @@ function FlowDiffCard({ a, b, onClear }: { a: FlowDetail; b: FlowDetail; onClear
     diff.jsonKeys.added.length > 0 || diff.jsonKeys.removed.length > 0 || diff.jsonKeys.changed.length > 0
   );
   return (
-    <section className="card col" style={{ padding: 10, gap: 8, fontSize: 12 }} aria-label="Flow comparison">
+    <section className="card col flow-diff-card" aria-label="Flow comparison">
       <div className="row">
         <span className="b mono">Diff #{a.id} → #{b.id}</span>
         <span className="sp" />
@@ -52,7 +52,7 @@ function FlowDiffCard({ a, b, onClear }: { a: FlowDetail; b: FlowDetail; onClear
         )}
       </div>
       {hasHeaders && (
-        <div className="col" style={{ gap: 3 }}>
+        <div className="col chat-gap-3">
           <span className="s12 t3">Header changes</span>
           <pre className="raw mono">
             {[
@@ -64,7 +64,7 @@ function FlowDiffCard({ a, b, onClear }: { a: FlowDetail; b: FlowDetail; onClear
         </div>
       )}
       {hasJson && diff.jsonKeys && (
-        <div className="col" style={{ gap: 3 }}>
+        <div className="col chat-gap-3">
           <span className="s12 t3">JSON keys</span>
           <pre className="raw mono">
             {[
@@ -76,7 +76,7 @@ function FlowDiffCard({ a, b, onClear }: { a: FlowDetail; b: FlowDetail; onClear
         </div>
       )}
       {diff.bodyDiffLines.length > 0 && (
-        <div className="col" style={{ gap: 3 }}>
+        <div className="col chat-gap-3">
           <span className="s12 t3">Body diff</span>
           <pre className="raw mono">
             {diff.bodyDiffLines.map((l) => `${l.kind === "add" ? "+" : "-"} ${l.text}`).join("\n")}
@@ -121,10 +121,10 @@ export const HttpFlowList = memo(function HttpFlowList({
   }, [flows, query, method, statusFilter]);
 
   if (flows === null) {
-    return <div style={{ padding: "8px 10px" }}><Spinner>Loading flows…</Spinner></div>;
+    return <div className="insp-pad"><Spinner>Loading flows…</Spinner></div>;
   }
   if (flows.length === 0) {
-    return <p className="s13 t3" style={{ padding: "8px 10px" }}>No HTTP traffic recorded for this session yet. Traffic from scoped HTTP and browser tools appears here.</p>;
+    return <p className="s13 t3 insp-pad">No HTTP traffic recorded for this session yet. Traffic from scoped HTTP and browser tools appears here.</p>;
   }
 
   const pickForDiff = (slot: "A" | "B", flow: FlowDetail): void => {
@@ -144,17 +144,16 @@ export const HttpFlowList = memo(function HttpFlowList({
   };
 
   return (
-    <div className="col" style={{ gap: 10 }}>
-      <div className="col" style={{ gap: 6 }}>
+    <div className="col chat-gap-10">
+      <div className="col chat-gap-6">
         <input
-          className="in mono s12"
-          style={{ height: 30 }}
+          className="in mono s12 flow-filter-in"
           aria-label="Filter flows"
           placeholder="Filter URL or host…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <div className="row" style={{ gap: 6 }}>
+        <div className="row chat-gap-6">
           <Dropdown
             ariaLabel="Filter by method"
             value={method}
@@ -180,7 +179,7 @@ export const HttpFlowList = memo(function HttpFlowList({
       {pairA && pairB ? (
         <FlowDiffCard a={pairA} b={pairB} onClear={() => { setPairA(null); setPairB(null); }} />
       ) : (pairA || pairB) ? (
-        <div className="row s12 t3" style={{ padding: "0 2px" }}>
+        <div className="row s12 t3 flow-compare-bar">
           <span className="sp mono">
             {pairA ? `Compare A: #${pairA.id} — select B to diff` : `Compare B: #${pairB?.id} — select A to diff`}
           </span>
@@ -189,25 +188,25 @@ export const HttpFlowList = memo(function HttpFlowList({
       ) : null}
 
       {visible.length === 0 ? (
-        <p className="s13 t3" style={{ padding: "8px 10px" }}>No recorded flows match the current filter.</p>
+        <p className="s13 t3 insp-pad">No recorded flows match the current filter.</p>
       ) : (
         <ol>
           {visible.map((f) => {
             const open = selected?.id === f.id;
             const initiator = open && selected ? formatInitiator(selected.meta) : "";
             return (
-              <li key={f.id} style={{ padding: "2px 0" }}>
-                <button type="button" className="tkb" style={{ alignItems: "center", gap: 8, fontSize: 13 }}
+              <li key={f.id} className="flow-li">
+                <button type="button" className="tkb flow-btn"
                   onClick={() => onSelect(f.id)} aria-expanded={open}>
-                  <span className={`sq ${f.verdict === "denied" ? "bad" : "done"}`} role="img" aria-label={f.verdict} style={{ margin: 0 }} />
+                  <span className={`sq chat-sq-flush ${f.verdict === "denied" ? "bad" : "done"}`} role="img" aria-label={f.verdict} />
                   <span className="mono s12 b">{f.method}</span>
                   <span className="el sp mono s12">{f.url}</span>
                   <span className="s12 t3 num">{f.status ?? "—"}</span>
-                  {f.verdict === "denied" && <span className="s12" style={{ color: "var(--bad)" }}>denied</span>}
+                  {f.verdict === "denied" && <span className="s12 chat-bad">denied</span>}
                 </button>
                 {open && selected && (
-                  <div className="col" style={{ gap: 8, padding: "6px 8px 12px 24px", fontSize: 12 }}>
-                    <div className="row" style={{ flexWrap: "wrap", gap: 4 }}>
+                  <div className="col flow-detail">
+                    <div className="row flow-actions">
                       <Button variant="g" onClick={() => copyCurl(selected)}>
                         {copiedId === selected.id ? "Copied" : "Copy curl"}
                       </Button>
@@ -235,7 +234,7 @@ export const HttpFlowList = memo(function HttpFlowList({
                       {initiator && (<><span>Initiator</span><span className="mono el" title={initiator}>{initiator}</span></>)}
                     </div>
                     {Object.keys(selected.req_headers).length > 0 && (
-                      <div className="col" style={{ gap: 3 }}>
+                      <div className="col chat-gap-3">
                         <span className="s12 t3">Request headers</span>
                         <pre className="raw mono flow-raw">
                           {Object.entries(selected.req_headers).map(([k, v]) => `${k}: ${String(v)}`).join("\n")}
@@ -243,7 +242,7 @@ export const HttpFlowList = memo(function HttpFlowList({
                       </div>
                     )}
                     {Object.keys(selected.resp_headers).length > 0 && (
-                      <div className="col" style={{ gap: 3 }}>
+                      <div className="col chat-gap-3">
                         <span className="s12 t3">Response headers</span>
                         <pre className="raw mono flow-raw">
                           {Object.entries(selected.resp_headers).map(([k, v]) => `${k}: ${String(v)}`).join("\n")}
@@ -251,13 +250,13 @@ export const HttpFlowList = memo(function HttpFlowList({
                       </div>
                     )}
                     {selected.req_body_preview && (
-                      <div className="col" style={{ gap: 3 }}>
+                      <div className="col chat-gap-3">
                         <span className="s12 t3">Request body</span>
                         <pre className="raw mono flow-raw">{selected.req_body_preview}</pre>
                       </div>
                     )}
                     {selected.resp_body_preview && (
-                      <div className="col" style={{ gap: 3 }}>
+                      <div className="col chat-gap-3">
                         <span className="s12 t3">Response body</span>
                         <pre className="raw mono flow-raw">{selected.resp_body_preview}</pre>
                       </div>
