@@ -378,6 +378,7 @@ def test_scripts_support_proxy_egress_flag_and_toggle():
     assert ".proxy-egress-on" in verify
     assert "compose.proxy-egress.yaml" in verify
     assert "169.254.169.254" in verify
+    assert "pick_egress_ip" in verify and "8.8.8.8" in verify
     assert 'assert_reachable proxy "$EGRESS_IP" "$EGRESS_PORT"' in verify
     assert 'assert_blocked proxy "$EGRESS_IP" "$EGRESS_PORT"' in verify
 
