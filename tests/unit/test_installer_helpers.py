@@ -47,7 +47,7 @@ def test_discover_base_images_parses_multistage_dockerfile_and_compose():
     assert res.returncode == 0, res.stderr
     imgs = set(res.stdout.splitlines())
     assert {
-        "node:22-bookworm-slim",
+        "node:26-bookworm-slim",
         "debian:bookworm-slim",
         "python:3.13-slim-bookworm",
         "postgres:16.16-alpine",
