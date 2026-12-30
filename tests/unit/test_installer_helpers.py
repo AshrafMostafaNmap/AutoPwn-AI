@@ -121,6 +121,44 @@ def test_backup_uses_project_name_and_verifies_archives():
         assert cmd_name in usage_line, f"fallback usage missing {cmd_name}"
     assert ".elastic-10gb-on" in text
     assert "compose.elastic-10gb.yaml" in text
+    assert 'readlink -f "${BASH_SOURCE[0]}"' in text
+
+
+@pytest.mark.skipif(not HAS_BASH, reason="bash not available")
+def test_autopwn_server_resolves_symlink_target_directory(tmp_path: Path):
+    fake_repo = tmp_path / "repo"
+    server_dir = fake_repo / "deploy" / "server"
+    server_dir.mkdir(parents=True)
+    script_copy = server_dir / "autopwn-server"
+    script_copy.write_text(SERVER_CLI.read_text(encoding="utf-8"), encoding="utf-8")
+    script_copy.chmod(0o755)
+    (server_dir / "compose.yaml").write_text("services: {}\n", encoding="utf-8")
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    symlink_path = bin_dir / "autopwn-server"
+    symlink_path.symlink_to(script_copy)
+
+    # Stub docker so compose calls print the resolved working directory without invoking a daemon.
+    docker_stub = bin_dir / "docker"
+    docker_stub.write_text(
+        "#!/usr/bin/env bash\n"
+        "if [ \"${1:-}\" = info ]; then exit 0; fi\n"
+        "printf 'PWD=%s ARGS=%s\\n' \"$PWD\" \"$*\"\n",
+        encoding="utf-8",
+    )
+    docker_stub.chmod(0o755)
+
+    res = subprocess.run(
+        [str(symlink_path), "status"],
+        cwd=str(tmp_path),
+        env={"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(tmp_path)},
+        capture_output=True,
+        text=True,
+    )
+    assert res.returncode == 0, res.stderr
+    assert f"PWD={server_dir.resolve()}" in res.stdout
+    assert "compose -f compose.yaml ps" in res.stdout
 
 
 @pytest.mark.skipif(not HAS_BASH, reason="bash not available")
