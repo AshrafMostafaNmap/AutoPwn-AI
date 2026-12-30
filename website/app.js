@@ -619,6 +619,80 @@
   optDomain?.addEventListener("input", updateDeployCommand);
   updateDeployCommand();
 
+  // ---------- Walkthrough Video Player & Interactive Chapters ----------
+  const walkthroughVideo = $("#walkthrough-video");
+  const playOverlay = $("#video-play-overlay");
+  const timeBadge = $("#video-time-badge");
+  const chapterButtons = $$(".chapter-btn");
+  const speedButtons = $$(".speed-btn");
+
+  function fmtTime(sec) {
+    const s = Math.max(0, Math.floor(Number.isFinite(sec) ? sec : 0));
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    return `${m}:${rem < 10 ? "0" : ""}${rem}`;
+  }
+
+  function syncActiveChapter(currentSec) {
+    if (!chapterButtons.length) return;
+    let activeIdx = 0;
+    chapterButtons.forEach((btn, idx) => {
+      const start = parseFloat(btn.getAttribute("data-seek") || "0");
+      if (currentSec + 0.35 >= start) activeIdx = idx;
+    });
+    chapterButtons.forEach((btn, idx) => {
+      btn.setAttribute("aria-current", String(idx === activeIdx));
+    });
+  }
+
+  if (walkthroughVideo) {
+    const updateBadge = () => {
+      if (!timeBadge) return;
+      const dur = Number.isFinite(walkthroughVideo.duration) && walkthroughVideo.duration > 0 ? walkthroughVideo.duration : 69;
+      timeBadge.textContent = `${fmtTime(walkthroughVideo.currentTime)} / ${fmtTime(dur)}`;
+    };
+
+    playOverlay?.addEventListener("click", () => {
+      playOverlay.classList.add("is-hidden");
+      const p = walkthroughVideo.play();
+      if (p && typeof p.catch === "function") p.catch(() => undefined);
+    });
+
+    walkthroughVideo.addEventListener("play", () => {
+      playOverlay?.classList.add("is-hidden");
+    });
+
+    walkthroughVideo.addEventListener("ended", () => {
+      playOverlay?.classList.remove("is-hidden");
+    });
+
+    walkthroughVideo.addEventListener("loadedmetadata", updateBadge);
+    walkthroughVideo.addEventListener("timeupdate", () => {
+      updateBadge();
+      syncActiveChapter(walkthroughVideo.currentTime);
+    });
+
+    chapterButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = parseFloat(btn.getAttribute("data-seek") || "0");
+        walkthroughVideo.currentTime = target;
+        syncActiveChapter(target);
+        updateBadge();
+        playOverlay?.classList.add("is-hidden");
+        const p = walkthroughVideo.play();
+        if (p && typeof p.catch === "function") p.catch(() => undefined);
+      });
+    });
+
+    speedButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const rate = parseFloat(btn.getAttribute("data-speed") || "1");
+        walkthroughVideo.playbackRate = rate;
+        speedButtons.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      });
+    });
+  }
+
   // ---------- Optional Live GitHub Metadata (Graceful Fallback) ----------
   const CACHE_KEY = "autopwn-gh-meta-v1";
   function applyGhMeta(meta) {

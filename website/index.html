@@ -52,6 +52,7 @@
       </a>
 
       <nav class="nav-links" aria-label="Primary">
+        <a class="nav-link" href="#demo">Walkthrough</a>
         <a class="nav-link" href="#features">Capabilities</a>
         <a class="nav-link" href="#safety">Agent &amp; Safety</a>
         <a class="nav-link" href="#architecture">Isolation</a>
@@ -89,6 +90,7 @@
     </div>
 
     <div class="mobile-drawer" id="mobile-drawer" aria-label="Mobile navigation">
+      <a class="nav-link" href="#demo">Walkthrough</a>
       <a class="nav-link" href="#features">Capabilities</a>
       <a class="nav-link" href="#safety">Agent &amp; Safety</a>
       <a class="nav-link" href="#architecture">Isolation</a>
@@ -118,17 +120,20 @@
           </p>
 
           <div class="hero-ctas">
-            <a class="btn btn-primary" href="#deploy">
+            <a class="btn btn-primary" href="#demo">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <polygon points="6 4 20 12 6 20 6 4"/>
+              </svg>
+              Watch 1-Min Demo
+            </a>
+            <a class="btn btn-secondary" href="#deploy">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>
               </svg>
               One-Command Install
             </a>
-            <a class="btn btn-secondary" href="https://github.com/AshrafMostafaNmap/AutoPwn-AI/releases/latest" target="_blank" rel="noopener noreferrer">
+            <a class="btn btn-ghost" href="https://github.com/AshrafMostafaNmap/AutoPwn-AI/releases/latest" target="_blank" rel="noopener noreferrer">
               Release v3.1.0
-            </a>
-            <a class="btn btn-ghost" href="https://github.com/AshrafMostafaNmap/AutoPwn-AI/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer">
-              Architecture Docs
             </a>
           </div>
 
@@ -219,6 +224,115 @@
             <div class="metric-label">Automated Tests</div>
             <div class="metric-sub">Python, Vitest &amp; Chromium E2E</div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Dashboard Walkthrough Video -->
+    <section class="section" id="demo">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">Live Dashboard Walkthrough · 1m 09s</div>
+          <h2>From sign-in to isolated lab, student provisioning, join approval &amp; verified audit chain.</h2>
+          <p>Recorded directly from the live React 19 dashboard and FastAPI backend—watch an administrator create an isolated cyber-range lab, bulk-assign student target slices, approve an incoming student join request, and verify the SHA-256 audit hash chain.</p>
+        </div>
+
+        <div class="video-layout">
+          <div class="video-shell">
+            <div class="video-chrome">
+              <div class="window-dots" aria-hidden="true">
+                <span class="window-dot"></span>
+                <span class="window-dot"></span>
+                <span class="window-dot live"></span>
+              </div>
+              <span class="video-chrome-title">AutoPwn-AI · End-to-End Classroom Workflow (720p)</span>
+              <span class="badge-chip ok" id="video-time-badge">0:00 / 1:09</span>
+            </div>
+
+            <div class="video-stage">
+              <video
+                id="walkthrough-video"
+                class="walkthrough-video"
+                controls
+                playsinline
+                preload="metadata"
+                poster="./assets/walkthrough-poster.png"
+                aria-label="AutoPwn-AI dashboard walkthrough: admin sign-in, isolated lab creation, student CSV import and slice assignment, student access request, admin approval, and audit chain verification"
+              >
+                <source src="./assets/walkthrough-isolated-lab.mp4" type="video/mp4">
+                Your browser does not support HTML5 video.
+              </video>
+
+              <button type="button" class="video-play-overlay" id="video-play-overlay" aria-label="Play walkthrough video">
+                <span class="video-play-circle" aria-hidden="true">
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
+                    <polygon points="7 4 20 12 7 20 7 4"/>
+                  </svg>
+                </span>
+                <span class="video-play-label">Play 1m 09s Walkthrough</span>
+              </button>
+            </div>
+
+            <div class="video-bar">
+              <span class="video-bar-note">Click any chapter on the right to jump straight to that step.</span>
+              <div class="video-controls-extra">
+                <button type="button" class="tab-pill speed-btn" data-speed="1" aria-pressed="true">1×</button>
+                <button type="button" class="tab-pill speed-btn" data-speed="1.25" aria-pressed="false">1.25×</button>
+                <button type="button" class="tab-pill speed-btn" data-speed="1.5" aria-pressed="false">1.5×</button>
+              </div>
+            </div>
+          </div>
+
+          <aside class="chapter-panel" aria-label="Video chapters">
+            <div class="chapter-panel-head">
+              <h3>Walkthrough Chapters</h3>
+              <span class="badge-chip">6 Steps</span>
+            </div>
+            <div class="chapter-list" id="chapter-list">
+              <button type="button" class="chapter-btn" data-seek="0" aria-current="true">
+                <span class="chapter-time">0:00</span>
+                <span class="chapter-copy">
+                  <strong>Admin Sign In</strong>
+                  <span>Two-pane HTTPS workspace authentication</span>
+                </span>
+              </button>
+              <button type="button" class="chapter-btn" data-seek="6.5" aria-current="false">
+                <span class="chapter-time">0:06</span>
+                <span class="chapter-copy">
+                  <strong>Create Isolated Lab</strong>
+                  <span>172.30.66.0/24 · Isolated default student slice</span>
+                </span>
+              </button>
+              <button type="button" class="chapter-btn" data-seek="22.5" aria-current="false">
+                <span class="chapter-time">0:22</span>
+                <span class="chapter-copy">
+                  <strong>CSV Import &amp; Bulk Slices</strong>
+                  <span>Add students &amp; preview atomic slice assignment</span>
+                </span>
+              </button>
+              <button type="button" class="chapter-btn" data-seek="38.5" aria-current="false">
+                <span class="chapter-time">0:38</span>
+                <span class="chapter-copy">
+                  <strong>Student Access Request</strong>
+                  <span>Student browses My labs &amp; submits join note</span>
+                </span>
+              </button>
+              <button type="button" class="chapter-btn" data-seek="52" aria-current="false">
+                <span class="chapter-time">0:52</span>
+                <span class="chapter-copy">
+                  <strong>Admin Approves Request</strong>
+                  <span>Live pending badge, approval &amp; roster update</span>
+                </span>
+              </button>
+              <button type="button" class="chapter-btn" data-seek="64.5" aria-current="false">
+                <span class="chapter-time">1:04</span>
+                <span class="chapter-copy">
+                  <strong>Verify Audit Hash Chain</strong>
+                  <span>One-click SHA-256 chain integrity verification</span>
+                </span>
+              </button>
+            </div>
+          </aside>
         </div>
       </div>
     </section>

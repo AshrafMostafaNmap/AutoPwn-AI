@@ -483,6 +483,8 @@ def test_github_pages_workflow_pins_shas_and_website_assets_are_intact():
     css_no_comments = re.sub(r"/\*.*?\*/", "", css, flags=re.S).lower()
     assert "#000000" not in css_no_comments and "#000;" not in css_no_comments
     assert "AutoPwn-AI" in html and "install.sh" in js
+    assert (site_dir / "assets" / "walkthrough-isolated-lab.mp4").is_file()
+    assert (site_dir / "assets" / "walkthrough-poster.png").is_file()
     for rel in re.findall(r'["\'](\./assets/[^"\']+)["\']', html + "\n" + js):
         assert (site_dir / rel.removeprefix("./")).is_file(), f"missing website asset: {rel}"
 
