@@ -269,6 +269,12 @@ def test_dockerfile_and_compose_support_debian_mirror():
 def test_license_and_third_party_notices_exist():
     lic = (ROOT / "LICENSE").read_text(encoding="utf-8")
     assert "MIT License" in lic and "Permission is hereby granted, free of charge" in lic
+    project = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))["project"]
+    assert project["license"] == "MIT"
+    assert "LICENSE" in project["license-files"]
+    dockerfile = (DEPLOY_SERVER / "Dockerfile").read_text(encoding="utf-8")
+    before_install = dockerfile.split("pip install", 1)[0]
+    assert re.search(r"^COPY .*\bLICENSE\b", before_install, re.MULTILINE)
     tp = (ROOT / "THIRD_PARTY.md").read_text(encoding="utf-8")
     assert "nuclei" in tp.lower() and "playwright" in tp.lower()
 

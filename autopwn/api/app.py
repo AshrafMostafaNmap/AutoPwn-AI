@@ -53,7 +53,11 @@ def create_app(core: Core) -> FastAPI:
     app.state.core, app.state.hub = core, Hub(core)
     errors.install(app)
     app.add_middleware(Guard)
-    api = APIRouter(prefix="/api", responses={code: {"model": Problem} for code in (400, 401, 403, 404, 409, 422, 429)})
+    api = APIRouter(prefix="/api", responses={
+        **{code: {"model": Problem} for code in (400, 401, 403, 404, 409, 429)},
+        # Python 3.12 and 3.13 use different HTTPStatus phrases for 422.
+        422: {"model": Problem, "description": "Unprocessable Content"},
+    })
     for router in ROUTERS:
         api.include_router(router)
     app.include_router(api)

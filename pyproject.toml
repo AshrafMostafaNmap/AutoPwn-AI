@@ -3,7 +3,8 @@ name = "autopwn"
 dynamic = ["version"]
 description = "Automated, continuous penetration testing with a chat-first agent, for authorized targets."
 readme = "README.md"
-license = { file = "LICENSE" }
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20.1",

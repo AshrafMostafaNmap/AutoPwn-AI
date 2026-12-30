@@ -105,7 +105,7 @@ RUN if [ -n "${DEBIAN_MIRROR}" ]; then \
 
 # Install third-party dependencies in a cached layer before copying application source.
 WORKDIR /app
-COPY pyproject.toml README.md ./
+COPY pyproject.toml README.md LICENSE ./
 RUN mkdir -p autopwn && printf '__version__ = "0.0.0"\n' > autopwn/__init__.py \
  && pip install --no-cache-dir setuptools '.[proxy,browser]' \
  && rm -rf autopwn build *.egg-info
