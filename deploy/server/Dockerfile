@@ -93,7 +93,7 @@ RUN if [ -n "${DEBIAN_MIRROR}" ]; then \
  && rm -rf /tmp/dl
 
 # ---- stage 3: slim Python runtime (no nmap, no Go scanners) ----
-FROM python:3.13-slim-bookworm AS runtime
+FROM python:3.15-slim-bookworm AS runtime
 ARG DEBIAN_MIRROR=
 
 RUN if [ -n "${DEBIAN_MIRROR}" ]; then \
