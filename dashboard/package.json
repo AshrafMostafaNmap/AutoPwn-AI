@@ -1,7 +1,7 @@
 {
   "name": "autopwn-dashboard",
   "private": true,
-  "version": "3.0.0",
+  "version": "3.1.0",
   "type": "module",
   "description": "AutoPwn v3 dashboard: chat-first agent workspace + supervisor/student screens",
   "scripts": {
