@@ -40,7 +40,21 @@ AutoPwn-AI is a self-hosted security testing platform for universities and small
 
 ## Demo
 
-The screenshots use the React dashboard with sample data. In **Overview**, the last bar shows seven critical or high findings. The severity chart breaks those down into two critical and five high.
+### End-to-End Dashboard Walkthrough (`1m 09s` · 720p HD)
+
+Watch an administrator sign in, create an isolated `172.30.66.0/24` lab (`student_slice_policy: isolated`), import students via CSV and apply atomic bulk target slices, review and approve a live student join request, and verify the SHA-256 audit hash chain:
+
+<p align="center">
+  <a href="https://ashrafmostafanmap.github.io/AutoPwn-AI/#demo">
+    <img src=".github/assets/walkthrough-preview.gif" width="100%" alt="AutoPwn-AI dashboard walkthrough preview: admin sign-in, isolated lab creation, student CSV import and bulk slices, student join request, admin approval, and audit hash chain verification">
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://ashrafmostafanmap.github.io/AutoPwn-AI/#demo"><strong>▶ Watch the full 1m 09s HD video with interactive chapters</strong></a> · <a href="website/assets/walkthrough-isolated-lab.mp4">Download MP4 (720p, 1.3 MB)</a>
+</p>
+
+The screenshots above and below use the React dashboard with sample data. In **Overview**, the last bar shows seven critical or high findings. The severity chart breaks those down into two critical and five high.
 
 In **Audit**, select **Verify chain** to check the integrity of the event history. The animation illustrates the last three links in a 128-entry example.
 
