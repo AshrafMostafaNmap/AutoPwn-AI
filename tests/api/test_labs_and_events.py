@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import json
-from contextlib import asynccontextmanager
+from contextlib import ExitStack, asynccontextmanager
 from threading import Event
 
 import pytest
@@ -71,15 +71,43 @@ def test_a_new_student_gets_a_password_once(client):
 # ── live events ──
 
 @pytest.fixture
-def listen(app, client):
+def listen(app, client, monkeypatch):
     """listen("ana"): a page of this user on the lab "web"."""
-    def open_page(who, lab="web", since=None, token=None):
+    subscribe = app.state.hub.listen
+    subscriptions = []
+    sockets = []
+
+    @asynccontextmanager
+    async def tracked_listener():
+        done = Event()
+        subscriptions.append(done)
+        try:
+            async with subscribe() as queue:
+                yield queue
+        finally:
+            done.set()
+
+    monkeypatch.setattr(app.state.hub, "listen", tracked_listener)
+
+    def open_page(who, lab="web", since=None, token=None, origin=None):
         c = client(who)
-        page = c.websocket_connect(f"/api/events?lab_id={lab}" + (f"&since={since}" if since is not None else ""))
-        socket = page.__enter__()
+        url = f"/api/events?lab_id={lab}" + (f"&since={since}" if since is not None else "")
+        headers = {"Origin": origin} if origin is not None else {}
+        socket = stack.enter_context(c.websocket_connect(url, headers=headers))
+        sockets.append(socket)
         socket.send_text(token or c.headers["Authorization"].removeprefix("Bearer "))
         return socket
-    return open_page
+
+    with ExitStack() as stack:
+        stack.callback(app.state.hub.close)
+        try:
+            yield open_page
+        finally:
+            # Stop background access checks before another test counts SQL on the shared engine.
+            for socket in sockets:
+                socket.close()
+            for done in subscriptions:
+                assert done.wait(timeout=5), "WebSocket listener did not unsubscribe"
 
 
 def heard(socket):
@@ -246,7 +274,7 @@ def test_labs_listing_and_technical_report_avoid_n_plus_1_and_skills_single_scan
     assert calls == 1
 
 
-def test_websocket_rejects_cross_origin_and_null_origin_and_csp_blocks_objects(client, app, monkeypatch):
+def test_websocket_rejects_cross_origin_and_null_origin_and_csp_blocks_objects(client, listen):
     # Cross-origin WS handshake -> rejected (CSWSH defense)
     c = client("ana")
     with pytest.raises(WebSocketDisconnect) as exc_evil:
@@ -259,22 +287,7 @@ def test_websocket_rejects_cross_origin_and_null_origin_and_csp_blocks_objects(c
             pass
     assert exc_null.value.code == 4403
 
-    # Let the server unsubscribe before TestClient cancels the WebSocket task on exit.
-    unsubscribed = Event()
-    listen = app.state.hub.listen
-
-    @asynccontextmanager
-    async def tracked_listener():
-        async with listen() as queue:
-            yield queue
-        unsubscribed.set()
-
-    monkeypatch.setattr(app.state.hub, "listen", tracked_listener)
-    with c.websocket_connect("/api/events?lab_id=web", headers={"Origin": "http://testserver"}) as ws:
-        ws.send_text(c.headers["Authorization"].removeprefix("Bearer "))
-        assert json.loads(ws.receive_text()) == {"kind": "ready"}
-        ws.close()
-        assert unsubscribed.wait(timeout=5), "WebSocket listener did not unsubscribe"
+    assert heard(listen("ana", origin="http://testserver")) == {"kind": "ready"}
 
     # CSP header includes object-src 'none'
     resp = c.get("/api/labs/web")

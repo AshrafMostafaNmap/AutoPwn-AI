@@ -1,6 +1,7 @@
 """Regression checks for deploy/server Dockerfiles, compose.yaml, install.sh, and LF line endings."""
 from __future__ import annotations
 
+import json
 import re
 import tomllib
 from pathlib import Path
@@ -38,7 +39,7 @@ def test_pyproject_security_pins():
         "celery>=5.7.0",
         "psycopg[binary]>=3.3",
         "playwright==1.66.1",
-        "mitmproxy>=12.2.2,<13",
+        "mitmproxy>=12.3.2,<13",
     }
     missing = required - set(all_deps)
     assert not missing, f"missing required security pins: {sorted(missing)}"
@@ -208,6 +209,17 @@ def test_roles_sql_contains_guarded_revoke_and_install_reruns_post_migrate():
     migrate_idx = install_sh.index("autopwn migrate")
     post_roles_idx = install_sh.find("01-roles.sql", migrate_idx)
     assert post_roles_idx != -1, "install.sh must re-run 01-roles.sql AFTER autopwn migrate"
+
+
+def test_dashboard_build_ci_and_types_use_the_same_node_major():
+    workflow = yaml.safe_load(CI_YML.read_text(encoding="utf-8"))
+    steps = workflow["jobs"]["dashboard"]["steps"]
+    setup = next(step for step in steps if step.get("uses", "").startswith("actions/setup-node@"))
+    major = setup["with"]["node-version"]
+    package = json.loads((ROOT / "dashboard" / "package.json").read_text(encoding="utf-8"))
+    assert package["devDependencies"]["@types/node"].split(".")[0] == major
+    dockerfile = (DEPLOY_SERVER / "Dockerfile").read_text(encoding="utf-8")
+    assert f"FROM node:{major}-bookworm-slim AS web" in dockerfile.splitlines()
 
 
 def test_ci_runs_dashboard_alembic_and_matches_pg16():
